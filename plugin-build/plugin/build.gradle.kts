@@ -44,6 +44,14 @@ configurations.named("integrationTestImplementation") {
 // Both source sets, otherwise `test` loses the injected plugin classpath.
 gradlePlugin.testSourceSets(sourceSets["test"], integrationTestSourceSet)
 
+// Every Kotlin version the compiler plugin is built for, with the compiler it is built against.
+val compilerPluginVariants =
+    listOf(
+        "2.2" to libs.versions.kotlinCompiler22,
+        "2.3" to libs.versions.kotlinCompiler23,
+        "2.4" to libs.versions.kotlinCompiler24,
+    )
+
 val kotlinVersionMatrixTestClass = "*KotlinVersionIntegrationTest"
 
 fun Test.configureIntegrationTest() {
@@ -53,14 +61,9 @@ fun Test.configureIntegrationTest() {
     classpath = integrationTestSourceSet.runtimeClasspath
     shouldRunAfter(tasks.test)
 
-    // The generated projects resolve the plugins the way a real consumer does, from a repository,
-    // so they have to be published first.
-    dependsOn(
-        ":compiler-plugin-kotlin-2.2:publishToMavenLocal",
-        ":compiler-plugin-kotlin-2.3:publishToMavenLocal",
-        ":compiler-plugin-kotlin-2.4:publishToMavenLocal",
-        "publishToMavenLocal",
-    )
+    // The generated projects resolve the plugin the way a real consumer does, from a repository, so
+    // it has to be published first. The compiler plugins travel inside its jar.
+    dependsOn("publishToMavenLocal")
 
     systemProperty("pluginVersion", project.version.toString())
     systemProperty("kotlinVersions", compilerVariantKotlinVersions.joinToString(","))
@@ -72,12 +75,7 @@ fun Test.configureIntegrationTest() {
     timeout.set(Duration.ofMinutes(60))
 }
 
-val compilerVariantKotlinVersions =
-    listOf(
-        libs.versions.kotlinCompiler22.get(),
-        libs.versions.kotlinCompiler23.get(),
-        libs.versions.kotlinCompiler24.get(),
-    )
+val compilerVariantKotlinVersions = compilerPluginVariants.map { (_, kotlinVersion) -> kotlinVersion.get() }
 
 val integrationTest =
     tasks.register<Test>("integrationTest") {
@@ -95,28 +93,69 @@ val kotlinVersionTest =
         shouldRunAfter(integrationTest)
     }
 
-// The plugin has to know the coordinates of its companion compiler plugin at runtime, so they are
-// generated into a resource rather than hardcoded.
+// The compiler plugin is built once per supported Kotlin version, and every build ships inside this
+// plugin's jar: the plugin extracts the one matching the consumer's Kotlin at run time
+// (`CompilerPluginJar`). Nothing but the Gradle plugin is published, so a consumer resolves nothing
+// else and needs no extra repository - version 0.2.0 published the Gradle plugin alone and could
+// not find its compiler plugin anywhere.
 //
-// This is a generated file rather than a `processResources` filter on purpose: IntelliJ cannot model
-// `filesMatching { expand(...) }` and warns "Cannot resolve resource filtering of MatchingCopyAction"
-// on every Gradle sync. A generated resource directory is something it understands.
+// Written into a generated resource directory rather than through a `processResources` hook, which
+// IntelliJ cannot model and warns about on every Gradle sync.
+val embeddedCompilerPlugins: Configuration =
+    configurations.create("embeddedCompilerPlugins") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        // Only the jars themselves: everything they need is provided by the Kotlin/Native compiler.
+        isTransitive = false
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        }
+    }
+
+dependencies {
+    compilerPluginVariants.forEach { (variant, _) ->
+        embeddedCompilerPlugins(project(":compiler-plugin-kotlin-$variant"))
+    }
+}
+
 val generatedPluginResources: Provider<Directory> = layout.buildDirectory.dir("generated/pluginResources")
 
-val generatePluginProperties =
-    tasks.register<WriteProperties>("generatePluginProperties") {
-        destinationFile.set(
-            generatedPluginResources.map { it.file("io/github/frankois944/kmpSwiftCodeBundling/plugin.properties") },
-        )
-        property("group", project.group.toString())
-        property("version", project.version.toString())
+// Where `CompilerPluginJar` looks the jars up, as a resource path.
+val embeddedCompilerPluginsPath = "io/github/frankois944/kmpSwiftCodeBundling/compiler-plugins"
+
+val embeddedCompilerPluginsDirectory: Provider<Directory> =
+    generatedPluginResources.map { it.dir(embeddedCompilerPluginsPath) }
+
+val embedCompilerPlugins =
+    tasks.register<Sync>("embedCompilerPlugins") {
+        // The sync root is the whole generated resource directory, not just the jars' own
+        // subdirectory, so nothing an earlier version of this build left there ends up in the jar.
+        into(generatedPluginResources)
+        from(embeddedCompilerPlugins) {
+            into(embeddedCompilerPluginsPath)
+        }
+        // `compiler-plugin-kotlin-2.4-0.2.1.jar` -> `compiler-plugin-kotlin-2.4.jar`: the plugin
+        // looks its jar up by Kotlin variant only, the version is its own.
+        rename("""(compiler-plugin-kotlin-\d+\.\d+)-.+\.jar""", "$1.jar")
+
+        // Locals, not the script's own values: a task action capturing the script cannot be stored in
+        // the configuration cache.
+        val expected = compilerPluginVariants.map { (variant, _) -> "compiler-plugin-kotlin-$variant.jar" }.toSet()
+        val directory = embeddedCompilerPluginsDirectory
+        doLast {
+            val embeddedDirectory = directory.get().asFile
+            val embedded = embeddedDirectory.list().orEmpty().toSet()
+            check(embedded == expected) { "Expected to embed $expected, embedded $embedded." }
+        }
     }
 
 sourceSets.named("main") {
     // `files(...).builtBy(...)` and not `map`/`flatMap` on the task provider: mapping to a provider
     // that has no producer of its own (`layout.buildDirectory`) silently drops the task dependency,
-    // the generator never runs, and the plugin cannot read its own coordinates at runtime.
-    resources.srcDir(files(generatedPluginResources).builtBy(generatePluginProperties))
+    // and the jars would never be copied in.
+    resources.srcDir(files(generatedPluginResources).builtBy(embedCompilerPlugins))
 }
 
 java {

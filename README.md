@@ -33,7 +33,7 @@ Greeter.greet("François")            // your Swift
 ```kotlin
 plugins {
     kotlin("multiplatform")
-    id("io.github.frankois944.kmpSwiftCodeBundling") version "0.1.0"
+    id("io.github.frankois944.kmpSwiftCodeBundling") version "0.2.1"
 }
 ```
 

@@ -23,12 +23,12 @@
  */
 package io.github.frankois944.kmpSwiftCodeBundling.internal
 
+import io.github.frankois944.kmpSwiftCodeBundling.ExtractCompilerPluginTask
 import io.github.frankois944.kmpSwiftCodeBundling.ProcessSwiftSourcesTask
 import io.github.frankois944.kmpSwiftCodeBundling.SwiftBundling
 import io.github.frankois944.kmpSwiftCodeBundling.SwiftCodeBundlingExtension
 import io.github.frankois944.kmpSwiftCodeBundling.UnpackSwiftSourcesTask
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Configuration
 import org.gradle.api.file.Directory
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
@@ -46,7 +46,11 @@ internal class SwiftCodeBundlingConfigurator(
     private val project: Project,
     private val extension: SwiftCodeBundlingExtension,
 ) {
-    private val compilerPluginConfiguration: Configuration by lazy { createCompilerPluginConfiguration() }
+    /**
+     * The compiler plugin jar handed to every link task. Registered in [configure], before any
+     * callback: registering a task from inside a link task's configuration action is refused.
+     */
+    private lateinit var compilerPluginJar: FileCollection
 
     /**
      * Output paths of every framework an XCFramework is assembled from.
@@ -76,6 +80,8 @@ internal class SwiftCodeBundlingConfigurator(
                 .toList()
                 .flatMap { it.inputs.files.files }
                 .mapTo(mutableSetOf()) { it.canonicalPath }
+
+        compilerPluginJar = registerCompilerPluginExtraction()
 
         kotlin.targets.withType(KotlinNativeTarget::class.java).configureEach { target ->
             target.compilations.configureEach { compilation ->
@@ -138,19 +144,31 @@ internal class SwiftCodeBundlingConfigurator(
     }
 
     /**
-     * A resolvable configuration of its own for the compiler plugin, so that resolving it cannot
-     * disturb anything the consumer declared.
+     * The compiler plugin jar for this build's Kotlin version, extracted from the Gradle plugin's own
+     * jar where every variant is embedded - see [CompilerPluginJar]. Nothing is resolved from a
+     * repository, so the consumer never has to declare one for it.
      *
-     * `isVisible` is deliberately not set: it only ever controlled legacy `uploadArchives`
-     * publishing, and Gradle deprecated it for removal.
+     * Built from the task's output provider, so the link tasks that use it depend on the extraction.
      */
-    private fun createCompilerPluginConfiguration(): Configuration =
-        project.configurations.maybeCreate(SwiftBundling.COMPILER_PLUGIN_CONFIGURATION).apply {
-            isCanBeConsumed = false
-            isCanBeResolved = true
+    private fun registerCompilerPluginExtraction(): FileCollection {
+        // Everything depending on the Kotlin version stays inside the task's configuration, so an
+        // unsupported version only fails a build that actually links a framework.
+        val extractTask =
+            project.tasks.register(SwiftBundling.EXTRACT_COMPILER_PLUGIN_TASK, ExtractCompilerPluginTask::class.java) {
+                val kotlinVersion = project.getKotlinPluginVersion()
+                val resourcePath = CompilerPluginJar.resourcePath(kotlinVersion)
 
-            project.dependencies.add(name, CompilerPluginArtifact.dependencyNotation(project.getKotlinPluginVersion()))
-        }
+                it.resourcePath.set(resourcePath)
+                it.resourceHash.set(CompilerPluginJar.sha256(resourcePath))
+                it.output.set(
+                    project.layout.buildDirectory.file(
+                        "${SwiftBundling.BUILD_DIRECTORY}/compiler-plugin/${CompilerPluginJar.fileName(kotlinVersion)}",
+                    ),
+                )
+            }
+
+        return project.files(extractTask.flatMap { it.output })
+    }
 
     /** Collects the Swift sources of [compilation] and stores them inside the klib it produces. */
     private fun configureBundling(compilation: KotlinNativeCompilation) {
@@ -232,7 +250,7 @@ internal class SwiftCodeBundlingConfigurator(
             linkTask.inputs.files(unpackTask.flatMap { it.output }).withPropertyName("bundledSwiftSources")
 
             linkTask.compilerPluginClasspath =
-                listOfNotNull(linkTask.compilerPluginClasspath, compilerPluginConfiguration)
+                listOfNotNull(linkTask.compilerPluginClasspath, compilerPluginJar)
                     .reduce(FileCollection::plus)
 
             linkTask.addSwiftBundlingOptions(

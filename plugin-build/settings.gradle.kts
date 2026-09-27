@@ -35,9 +35,8 @@ rootProject.name = ("io.github.frankois944.kmpSwiftCodeBundling")
 
 include(":plugin")
 
-// One project per published compiler-plugin artifact, each named exactly after the module it
-// publishes. That is what lets a composite build map the module back to the project, and it is how
-// `:example` resolves the compiler plugin from here instead of going to look for it on Maven Central.
+// One project per Kotlin version the compiler plugin is built for, named after the jar it produces.
+// None is published: `:plugin` embeds all of their jars in its own.
 //
 // The sources are shared and belong to no single Kotlin version, so they stay in a neutral
 // directory; the project that compiles the newest version simply points at it.

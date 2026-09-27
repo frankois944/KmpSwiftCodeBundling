@@ -220,30 +220,41 @@ the class that registered every input.
 
 The compiler plugin uses Kotlin/Native internals, so a jar built against one Kotlin version will not
 run inside another — source compatibility is not enough. The same sources are compiled once per
-Kotlin version and published as separate artifacts:
+Kotlin version, and **every one of those jars is embedded in the Gradle plugin's jar**:
 
 - `plugin-build/compiler-plugin/src/common` — everything.
 - `src/konan-2.2`, `src/konan-2.4`, `src/registrar-2.2`, `src/registrar-2.3` — only the names
   JetBrains renamed, as typealiases. Two independent axes: the registrar changed in 2.3, the
   Kotlin/Native config types in 2.4.
-- One Gradle project per published artifact, **named exactly after the module it publishes**:
+- One Gradle project per variant, named after the jar it produces:
   `:compiler-plugin-kotlin-2.4` (directory `plugin-build/compiler-plugin`, deliberately neutral)
   owns the sources, the tests and the detekt/ktlint configuration; `:compiler-plugin-kotlin-2.2` and
   `:compiler-plugin-kotlin-2.3` point their source directories back at it and compile the same files
   against an older compiler. Their linter tasks are disabled, so the shared files are never read by
   two projects at once.
-- **Why projects, and why those names:** a composite build maps a module to a project by name. With
-  the three variants as source sets of one project, `:example` could not resolve
-  `compiler-plugin-kotlin-2.4` from the included build and went looking for it on Maven Central.
-  Do not declare an explicit `dependencySubstitution` in the root `settings.gradle.kts` to work
-  around that: declaring one disables the automatic substitution, and with it the lookup that lets
-  `:example` apply the Gradle plugin by id.
-- `CompilerPluginArtifact` on the Gradle side maps `project.getKotlinPluginVersion()` to a variant;
-  anything newer than the last known one falls back to it.
+- **Shipping:** `:plugin`'s `embedCompilerPlugins` task copies the three jars into its generated
+  resources as `io/github/frankois944/kmpSwiftCodeBundling/compiler-plugins/compiler-plugin-kotlin-<variant>.jar`
+  and fails if one is missing. At run time `CompilerPluginJar` maps `project.getKotlinPluginVersion()`
+  to a variant (anything newer than the last known one falls back to it), and the
+  `extractSwiftCodeBundlingCompilerPlugin` task copies that jar to
+  `build/swift-code-bundling/compiler-plugin/`, from where it goes into every link task's
+  `compilerPluginClasspath`. The task is registered in `configure()`, never from a link task's
+  configuration action, and hashes the resource so a rebuilt plugin at the same version refreshes it.
+- **Why embedded and not published:** 0.2.0 published only the Gradle plugin (`publishPlugins`
+  touches `:plugin` alone), so every consumer failed with `Could not find
+  …:compiler-plugin-kotlin-2.4:0.2.0`. The tests never saw it, because they all resolved the variants
+  from `mavenLocal` or the included build. Publishing them to the Plugin Portal would not help either
+  (that repository is usually declared for plugins only). With the jars inside the plugin a consumer
+  resolves one artifact, and the two halves cannot drift apart. The compiler-plugin projects no
+  longer apply `maven-publish`; do not add it back.
+- Do not declare an explicit `dependencySubstitution` in the root `settings.gradle.kts`: declaring
+  one disables the automatic substitution, and with it the lookup that lets `:example` apply the
+  Gradle plugin by id.
 
 Adding a Kotlin version means: a catalog entry, a new project (copy the newest one, move the
-sources of the previous newest into it), a branch in `CompilerPluginArtifact.variantFor`, and a new
-compat directory only if something was renamed. What changed so far:
+sources of the previous newest into it), an entry in `compilerPluginVariants` in
+`plugin-build/plugin/build.gradle.kts`, a branch in `CompilerPluginJar.variantFor` (and its
+`NEWEST_SUPPORTED_MINOR`), and a new compat directory only if something was renamed. What changed so far:
 
 | API | Change |
 | --- | --- |

@@ -255,9 +255,9 @@ internal class AppleFrameworkProject(
 
             dependencyResolutionManagement {
                 repositories {
-                    // The companion compiler plugin is resolved from here, exactly as a real
-                    // consumer would resolve it.
-                    mavenLocal()
+                    // No mavenLocal here: a real consumer declares the plugin's repository for
+                    // plugins only, and the plugin must bring everything else it needs. Declaring
+                    // it here is what hid 0.2.0's unpublished compiler plugin.
                     google()
                     mavenCentral()
                 }

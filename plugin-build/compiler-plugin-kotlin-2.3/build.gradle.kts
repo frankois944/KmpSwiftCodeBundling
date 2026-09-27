@@ -4,7 +4,6 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     kotlin("jvm")
-    `maven-publish`
 }
 
 /**
@@ -12,11 +11,8 @@ plugins {
  *
  * The sources, the tests and the linter configuration all live in `:compiler-plugin-kotlin-2.4`, which builds
  * the newest supported Kotlin version; this project compiles the very same files against an older
- * compiler and publishes them under their own coordinates.
- *
- * It is a project of its own, rather than another source set of `:compiler-plugin-kotlin-2.4`, because a
- * composite build maps a module to a project through the coordinates of its publication: one
- * published artifact needs one project.
+ * compiler. Its jar is not published: it is embedded in the Gradle plugin's jar (see
+ * `plugin-build/plugin/build.gradle.kts`).
  */
 val kotlinCompilerVersion = libs.versions.kotlinCompiler23.get()
 val artifactName = "compiler-plugin-kotlin-2.3"
@@ -44,13 +40,6 @@ dependencies {
     // Both are provided by the Kotlin/Native compiler at run time; nothing may be bundled.
     compileOnly(kotlin("stdlib"))
     compileOnly("org.jetbrains.kotlin:kotlin-native-compiler-embeddable:$kotlinCompilerVersion")
-}
-
-// Eager `create`, so the publication exists as soon as the project is configured rather than
-// when the task graph first asks for it.
-publishing.publications.create<MavenPublication>("compilerPlugin") {
-    artifactId = artifactName
-    from(components["java"])
 }
 
 java {

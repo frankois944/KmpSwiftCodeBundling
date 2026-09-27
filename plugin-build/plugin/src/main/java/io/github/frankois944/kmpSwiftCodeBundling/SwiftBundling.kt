@@ -24,5 +24,5 @@ object SwiftBundling {
     internal const val OPTION_FREE_COMPILER_ARGS: String = "freeSwiftCompilerArgs"
 
     internal const val BUILD_DIRECTORY: String = "swift-code-bundling"
-    internal const val COMPILER_PLUGIN_CONFIGURATION: String = "kmpSwiftCodeBundlingCompilerPlugin"
+    internal const val EXTRACT_COMPILER_PLUGIN_TASK: String = "extractSwiftCodeBundlingCompilerPlugin"
 }
