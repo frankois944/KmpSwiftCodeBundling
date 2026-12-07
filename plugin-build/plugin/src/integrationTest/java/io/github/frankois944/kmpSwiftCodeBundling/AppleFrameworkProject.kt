@@ -65,8 +65,9 @@ internal class AppleFrameworkProject(
     val xcFrameworkDirectory: File
         get() = root.resolve("build/XCFrameworks/debug/$FRAMEWORK_NAME.xcframework")
 
+    /** Derived by the compiler plugin from the framework's output path, beside the binary directory. */
     private val workDirectory: File
-        get() = root.resolve("build/swift-code-bundling/binaries/$target/debugFramework/work")
+        get() = root.resolve("build/bin/$target/swift-code-bundling/debugFramework")
 
     val swiftObjectFiles: File
         get() = workDirectory.resolve("objects")

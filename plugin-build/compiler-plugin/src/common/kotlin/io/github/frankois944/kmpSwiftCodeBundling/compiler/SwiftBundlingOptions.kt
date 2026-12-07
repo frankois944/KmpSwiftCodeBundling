@@ -1,12 +1,8 @@
 package io.github.frankois944.kmpSwiftCodeBundling.compiler
 
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
-import java.io.File
 
 internal object SwiftBundlingConfigurationKeys {
-    val WORK_DIR: CompilerConfigurationKey<String> =
-        CompilerConfigurationKey.create(SwiftBundlingPluginIds.OPTION_WORK_DIR)
-
     val SWIFT_VERSION: CompilerConfigurationKey<String> =
         CompilerConfigurationKey.create(SwiftBundlingPluginIds.OPTION_SWIFT_VERSION)
 
@@ -24,7 +20,6 @@ internal object SwiftBundlingConfigurationKeys {
 }
 
 class SwiftBundlingOptions(
-    val workDirectory: File,
     val swiftVersion: String,
     val swiftLibraryEvolution: Boolean,
     val noClangModuleBreadcrumbsInStaticFrameworks: Boolean,

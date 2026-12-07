@@ -57,7 +57,8 @@ internal class SwiftBundlingLinkerStep(
             return
         }
 
-        val swiftSources = unpackSwiftSources(konanConfig)
+        val work = SwiftBundlingWorkLayout.forFramework(framework.frameworkDirectory)
+        val swiftSources = unpackSwiftSources(konanConfig, work)
 
         if (swiftSources.isEmpty()) {
             framework.removeSwiftModuleArtifacts()
@@ -70,7 +71,7 @@ internal class SwiftBundlingLinkerStep(
                 ?: error("Swift code bundling is only supported for Apple targets.")
 
         val targetTriple = configurables.bundlingTargetTriple()
-        val compilation = compileSwift(konanConfig, configurables, targetTriple, framework, swiftSources)
+        val compilation = compileSwift(konanConfig, configurables, targetTriple, framework, swiftSources, work)
 
         konanConfig.addSwiftRuntimeLinkerArguments(configurables)
 
@@ -86,21 +87,17 @@ internal class SwiftBundlingLinkerStep(
      * (`-Xinclude`) - so nothing has to tell this plugin where the Swift is: whatever build tool
      * drives the compiler, bundled sources travel inside the klibs.
      */
-    private fun unpackSwiftSources(konanConfig: KonanConfig): List<File> {
+    private fun unpackSwiftSources(
+        konanConfig: KonanConfig,
+        work: SwiftBundlingWorkLayout,
+    ): List<File> {
         val klibs =
             with(konanConfig.configuration) {
                 get(includedLibraryPathsKey).orEmpty() + get(linkedLibraryPathsKey).orEmpty()
             }.map(::File)
 
-        return BundledSwiftUnpacking.unpack(klibs, unpackedSwiftDirectory)
+        return BundledSwiftUnpacking.unpack(klibs, work.unpackedSwiftSources)
     }
-
-    /**
-     * Where the sources extracted from the klibs are written, and the working directory of the Swift
-     * compilation: the output file map keys are paths relative to it.
-     */
-    private val unpackedSwiftDirectory: File
-        get() = options.workDirectory.resolve("unpacked-swift")
 
     /**
      * The framework being produced, or null when this compilation is not producing one.
@@ -137,17 +134,18 @@ internal class SwiftBundlingLinkerStep(
         targetTriple: TargetTriple,
         framework: FrameworkLayout,
         swiftSources: List<File>,
+        work: SwiftBundlingWorkLayout,
     ): SwiftCompilationOutput {
-        val kotlinFramework = prepareFrameworkForSwiftCompilation(framework)
+        val kotlinFramework = prepareFrameworkForSwiftCompilation(framework, work)
 
-        val moduleDirectory = options.workDirectory.resolve("module").also { it.mkdirs() }
-        val objectDirectory = options.workDirectory.resolve("objects").also { it.mkdirs() }
-        val configDirectory = options.workDirectory.resolve("config").also { it.mkdirs() }
+        val moduleDirectory = work.moduleDirectory.also { it.mkdirs() }
+        val objectDirectory = work.objectDirectory.also { it.mkdirs() }
+        val configDirectory = work.configDirectory.also { it.mkdirs() }
 
         val isDebug = konanConfig.debug
         val moduleName = framework.frameworkName
 
-        val units = SwiftSourceUnit.from(swiftSources, unpackedSwiftDirectory)
+        val units = SwiftSourceUnit.from(swiftSources, work.unpackedSwiftSources)
         val output = SwiftCompilationOutput.of(moduleName, moduleDirectory, objectDirectory, units, isDebug)
 
         val outputFileMap = configDirectory.resolve("output-file-map.json")
@@ -177,12 +175,12 @@ internal class SwiftBundlingLinkerStep(
                 output = output,
                 outputFileMap = outputFileMap,
                 sourceList = sourceList,
-                moduleCache = options.workDirectory.resolve("module-cache"),
+                moduleCache = work.moduleCacheDirectory,
             )
 
         Command(arguments).execute(
-            workingDirectory = unpackedSwiftDirectory,
-            logFile = options.workDirectory.resolve("logs/swiftc.log"),
+            workingDirectory = work.unpackedSwiftSources,
+            logFile = work.swiftcLogFile,
         )
 
         return output
@@ -194,7 +192,10 @@ internal class SwiftBundlingLinkerStep(
      * only the headers and the module map, so that the module map the framework ends up shipping -
      * the one declaring the Swift submodule produced here - can never be read back as an input.
      */
-    private fun prepareFrameworkForSwiftCompilation(framework: FrameworkLayout): FrameworkLayout {
+    private fun prepareFrameworkForSwiftCompilation(
+        framework: FrameworkLayout,
+        work: SwiftBundlingWorkLayout,
+    ): FrameworkLayout {
         require(framework.kotlinHeader.exists()) {
             "The Kotlin framework header ${framework.kotlinHeader} was not found. " +
                 "Swift code bundling expects the Objective-C headers to be generated before the linker runs."
@@ -204,7 +205,7 @@ internal class SwiftBundlingLinkerStep(
                 "Swift code bundling expects the Objective-C headers to be generated before the linker runs."
         }
 
-        val root = options.workDirectory.resolve("kotlin-framework")
+        val root = work.kotlinFrameworkDirectory
         val copy =
             FrameworkLayout(root.resolve(framework.frameworkDirectory.name), isMacosFramework = false, isFlat = true)
 

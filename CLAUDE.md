@@ -39,15 +39,15 @@ Tests come in three layers, all under `plugin-build/plugin`:
 
 | Task | What it covers | Where it runs |
 | --- | --- | --- |
-| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — klib unpacking, output file map, module map, stale intermediates, framework layout, target triple | any host |
+| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — klib unpacking, work layout, output file map, module map, stale intermediates, framework layout, target triple | any host |
 | `test` | Unit tests and TestKit functional tests of the Gradle plugin | any host |
 | `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
 | `kotlinVersionTest` | Links with every supported Kotlin version | macOS, downloads one Kotlin/Native toolchain per version, CI runs it on `main` only |
 
 The compiler plugin's own tests compile against one variant (the newest); the tested code is
 identical in all of them. The logic they cover is deliberately extracted into `BundledSwiftUnpacking`,
-`SwiftOutputFileMap`, `BundledSwiftModuleMap` and `SwiftIntermediates` so it can be tested without a
-compiler — three past bugs lived there.
+`SwiftBundlingWorkLayout`, `SwiftOutputFileMap`, `BundledSwiftModuleMap` and `SwiftIntermediates` so
+it can be tested without a compiler — three past bugs lived there.
 
 `kotlinVersionTest` is the only one that resolves the plugins from a repository instead of the
 classpath TestKit injects — the only way to vary the Kotlin version, and the same path a consumer
@@ -81,7 +81,7 @@ F=example/build/bin/iosSimulatorArm64/debugFramework/ExampleKit.framework
 nm -gU "$F/ExampleKit" | grep SwiftGreeter
 ls "$F/Modules/ExampleKit.swiftmodule"
 grep "module ExampleKit.Swift" "$F/Modules/module.modulemap"
-cat example/build/swift-code-bundling/binaries/*/*/work/logs/swiftc.log   # the swiftc command line
+cat example/build/bin/*/swift-code-bundling/*/logs/swiftc.log   # the swiftc command line
 ```
 
 ## How the feature works
@@ -97,12 +97,19 @@ Four steps, split between the two modules:
 3. `BundledSwiftUnpacking` (compiler plugin) — extracts the bundled Swift back out of every klib
    the binary links against, prefixing file names with their origin to keep them unique. It reads
    the libraries from the `CompilerConfiguration` (`linkedLibraryPathsKey` / `includedLibraryPathsKey`,
-   renamed in 2.4, hence the compat typealiases) and unpacks them into `work/unpacked-swift`, so no
-   Gradle task stands between the klibs and `swiftc`. The naming — `<origin>/bundled.<origin>.<Source>.swift`
+   renamed in 2.4, hence the compat typealiases) and unpacks them into `unpacked-swift` inside the
+   work directory, so no Gradle task stands between the klibs and `swiftc`. The naming — `<origin>/bundled.<origin>.<Source>.swift`
    — is the contract: those relative paths are the keys of the Swift output file map.
 4. `LinkerPhase` interception (compiler plugin) — runs `swiftc`, adds the resulting object file to
    the ones the native linker receives, then installs `.swiftmodule`, `-Swift.h` and the
    `module <Name>.Swift` entry into the framework.
+
+The compiler plugin is given **no path at all**: `SwiftBundlingWorkLayout.forFramework` derives the
+work directory from the framework's output path, as a sibling of the directory the framework is
+written to — `build/bin/<target>/swift-code-bundling/<binary>/`. Beside it and never inside it,
+because that directory is `KotlinNativeLink`'s output directory and the task is `@CacheableTask`:
+incremental Swift state left there would be stored in the build cache and restored stale. This is
+also what lets the same jar work under a build tool that can only pass static strings as options.
 
 ### Phase interception
 

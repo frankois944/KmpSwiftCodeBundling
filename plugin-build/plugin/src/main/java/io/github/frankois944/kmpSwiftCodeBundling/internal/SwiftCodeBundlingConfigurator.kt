@@ -211,22 +211,16 @@ internal class SwiftCodeBundlingConfigurator(
     }
 
     /**
-     * Points the compiler plugin at a work directory for this binary and puts it on the link task's
-     * plugin classpath.
+     * Puts the compiler plugin on the link task's plugin classpath, and tells it what the build asked
+     * for - nothing about where anything is.
      *
-     * Nothing extracts the bundled Swift here any more: the compiler plugin reads it out of the
-     * klibs the compiler is given, which is also what makes the feature work under a build tool that
-     * cannot run Gradle tasks. The klibs are already inputs of the link task, so a change to a
-     * bundled source still makes it out of date - through the klib that carries it.
+     * No path is passed any more: the compiler plugin reads the bundled Swift out of the klibs the
+     * compiler is given, and derives its work directory from the framework's output path. That is
+     * what makes the feature work under a build tool that cannot run tasks or compute an option.
+     * The klibs are already inputs of the link task, so a change to a bundled source still makes it
+     * out of date - through the klib that carries it.
      */
     private fun configureFramework(framework: Framework) {
-        val binaryDirectory =
-            project.layout.buildDirectory.dir(
-                "${SwiftBundling.BUILD_DIRECTORY}/binaries/${framework.target.targetName}/${framework.name}",
-            )
-
-        val workDirectory = binaryDirectory.map { it.dir("work") }
-
         // An XCFramework is consumed from another machine and possibly another Swift compiler, so
         // its frameworks need a stable ABI whether or not the build asked for one.
         val isForXCFramework = framework.outputFile.canonicalPath in xcFrameworkInputPaths
@@ -244,10 +238,7 @@ internal class SwiftCodeBundlingConfigurator(
                 listOfNotNull(linkTask.compilerPluginClasspath, compilerPluginJar)
                     .reduce(FileCollection::plus)
 
-            linkTask.addSwiftBundlingOptions(
-                workDirectory = workDirectory.get().asFile.absolutePath,
-                libraryEvolution = libraryEvolution,
-            )
+            linkTask.addSwiftBundlingOptions(libraryEvolution = libraryEvolution)
 
             if (extension.enableRelativeSourcePathsInDebugSymbols.get()) {
                 // The Kotlin half of the same feature: without it only the Swift sources would have
@@ -258,16 +249,12 @@ internal class SwiftCodeBundlingConfigurator(
     }
 
     /** Hands the compiler plugin everything it needs, as `-P` options on the link task. */
-    private fun KotlinNativeLink.addSwiftBundlingOptions(
-        workDirectory: String,
-        libraryEvolution: Boolean,
-    ) {
+    private fun KotlinNativeLink.addSwiftBundlingOptions(libraryEvolution: Boolean) {
         fun option(
             key: String,
             value: String,
         ) = compilerPluginOptions.addPluginArgument(SwiftBundling.COMPILER_PLUGIN_ID, SubpluginOption(key, value))
 
-        option(SwiftBundling.OPTION_WORK_DIR, workDirectory)
         option(SwiftBundling.OPTION_SWIFT_VERSION, extension.swiftVersion.get())
         option(SwiftBundling.OPTION_SWIFT_LIBRARY_EVOLUTION, libraryEvolution.toString())
         option(

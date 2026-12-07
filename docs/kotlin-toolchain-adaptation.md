@@ -75,7 +75,7 @@ et `SkieDetection` (SKIE est un plugin Gradle).
 L'idée directrice : **le compilateur sait déjà tout ce dont le plugin a besoin**. Les trois tâches
 Gradle ne font que lui apporter sur un plateau des informations qu'il peut lire lui-même.
 
-**A. Au link — se passer du répertoire déballé. _Fait._** Le plugin recevait
+**A. Au link — se passer de toute option de chemin. _Fait._** Le plugin recevait
 `swiftSourcesDir` et `workDir` en options, remplis par Gradle avec des chemins absolus. Le toolchain
 ne peut pas calculer une option : `options:` ne contient que des chaînes statiques écrites à la main.
 Mais la `CompilerConfiguration` du link porte déjà la liste des klibs (les `-l…` et le `-Xinclude=`
@@ -88,8 +88,15 @@ déballe leur Swift dans `work/unpacked-swift`, et `UnpackSwiftSourcesTask` a di
 (`<origine>/bundled.<origine>.<Source>.swift`) parce que ces chemins relatifs sont les clés de
 l'output file map de Swift : les changer jetterait l'état incrémental de tous les consommateurs.
 Mesuré sur `:example` : même ensemble de fichiers déballés qu'avant, et une modification d'une seule
-source ne recompile que son `.o`. **Il ne reste que `workDir` comme option de chemin** — à dériver
-du chemin de sortie du framework pour arriver à zéro.
+source ne recompile que son `.o`.
+
+`workDir` a suivi : `SwiftBundlingWorkLayout.forFramework` dérive le répertoire de travail du chemin
+de sortie du framework, en frère du répertoire où le framework est écrit
+(`build/bin/<cible>/swift-code-bundling/<binaire>/`). À côté et jamais dedans : ce répertoire est la
+sortie de `KotlinNativeLink`, tâche `@CacheableTask`, et l'état incrémental de Swift laissé là
+partirait au cache de build pour en revenir périmé. **Le compiler-plugin ne reçoit donc plus aucun
+chemin** — seulement les options déclaratives de la section C, celles que le toolchain sait écrire
+en YAML.
 
 **B. À la compilation du klib — se passer de `processSwiftSources` et du `doLast`.** Au compile (et
 non au link), le compilateur reçoit les sources fragment par fragment
@@ -247,9 +254,8 @@ c'est le seul avantage qui reste à la voie réflexive.
   point A de la section 4 ; `UnpackSwiftSourcesTask` et l'option `swiftSourcesDir` n'existent plus ;
 - la découverte des sources Swift sans option explicite ; c'est du globbing de fichiers à partir des
   racines de sources (`-Xfragment-sources=`), plus une convention à arrêter ;
-- la dérivation de `workDir` depuis le chemin de sortie, pour n'avoir plus aucune option de chemin ;
-- `workDir`, que l'étape klib n'utilise pas, reste déclaré obligatoire par notre propre
-  `CommandLineProcessor` — à relâcher, c'est une ligne.
+- ~~la dérivation de `workDir` depuis le chemin de sortie~~ — **fait** ; l'option a disparu, et avec
+  elle la seule option déclarée obligatoire par notre `CommandLineProcessor`.
 
 **Le prototype a été retiré de l'arbre** une fois la mesure faite, et il n'a jamais été commité : il
 n'en reste que cette section. De quoi le refaire à l'identique, puisque c'est tout ce qu'il était :

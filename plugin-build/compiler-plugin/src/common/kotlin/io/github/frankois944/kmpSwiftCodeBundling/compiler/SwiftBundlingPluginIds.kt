@@ -10,7 +10,6 @@ package io.github.frankois944.kmpSwiftCodeBundling.compiler
 object SwiftBundlingPluginIds {
     const val COMPILER_PLUGIN_ID: String = "io.github.frankois944.kmpSwiftCodeBundling"
 
-    const val OPTION_WORK_DIR: String = "workDir"
     const val OPTION_SWIFT_VERSION: String = "swiftVersion"
     const val OPTION_SWIFT_LIBRARY_EVOLUTION: String = "swiftLibraryEvolution"
     const val OPTION_NO_CLANG_MODULE_BREADCRUMBS: String = "noClangModuleBreadcrumbsInStaticFrameworks"

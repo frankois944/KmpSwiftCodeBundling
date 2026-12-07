@@ -12,12 +12,6 @@ class SwiftBundlingCommandLineProcessor : CommandLineProcessor {
     override val pluginOptions: Collection<AbstractCliOption> =
         listOf(
             CliOption(
-                optionName = SwiftBundlingPluginIds.OPTION_WORK_DIR,
-                valueDescription = "path",
-                description = "Directory used for the Swift compiler intermediate outputs",
-                required = true,
-            ),
-            CliOption(
                 optionName = SwiftBundlingPluginIds.OPTION_SWIFT_VERSION,
                 valueDescription = "version",
                 description = "Swift language version passed to swiftc (-swift-version)",
@@ -56,9 +50,6 @@ class SwiftBundlingCommandLineProcessor : CommandLineProcessor {
         configuration: CompilerConfiguration,
     ) {
         when (option.optionName) {
-            SwiftBundlingPluginIds.OPTION_WORK_DIR ->
-                configuration.put(SwiftBundlingConfigurationKeys.WORK_DIR, value)
-
             SwiftBundlingPluginIds.OPTION_SWIFT_VERSION ->
                 configuration.put(SwiftBundlingConfigurationKeys.SWIFT_VERSION, value)
 

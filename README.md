@@ -28,6 +28,8 @@ Greeter.greet("François")            // your Swift
 
 ## Quick start
 
+### With Gradle
+
 **1.** Apply the plugin next to `kotlin("multiplatform")`:
 
 ```kotlin
@@ -51,6 +53,38 @@ src/
 
 **3.** Build the way you already do — `linkDebugFrameworkIosArm64`,
 `embedAndSignAppleFrameworkForXcode`, `assembleXCFramework`. The Swift comes along.
+
+### With the Kotlin Toolchain
+
+> **Not usable yet — this is the shape it will take.** Two pieces are missing: the compiler
+> artifacts are not published to a Maven repository the Toolchain can resolve, and a module the
+> Toolchain builds cannot yet bundle its *own* Swift (collecting it is a Gradle task today, so only
+> Swift coming from a dependency built with Gradle reaches the framework). Progress and the remaining
+> unknowns are in [docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
+
+The [Kotlin Toolchain](https://kotlin-toolchain.org) runs no Gradle plugin, but it does load a Kotlin
+compiler plugin by Maven coordinates — and the compiler plugin *is* the engine of this feature, so
+there is nothing else to install. In `module.yaml`:
+
+```yaml
+settings:
+  kotlin:
+    compilerPlugins:
+      - id: io.github.frankois944.kmpSwiftCodeBundling
+        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.5:0.3.0
+        options:
+          swiftVersion: "5"
+          swiftLibraryEvolution: "true"
+```
+
+Pick the artifact that matches the Kotlin version you build with — `compiler-plugin-kotlin-2.5` for
+Kotlin 2.5.x, and so on down the table under [Kotlin versions](#kotlin-versions). Gradle picks it for
+you; here you name it. The `options:` are the same ones the `swiftCodeBundling { }` block sets, by
+their [configuration](#configuration) names — `freeSwiftCompilerArgs` excepted, which takes a single
+argument there, `options:` being a plain map.
+
+The Swift goes beside the Kotlin, in the platform-qualified directory it belongs to — `src/` for
+every target, `src@ios/` for the iOS ones.
 
 ## Writing the Swift
 
@@ -85,6 +119,13 @@ Swift travels exactly as far as the Kotlin next to it:
 Intermediate source sets you declared yourself follow the same rule, and so do compilations other
 than `main`. It is the layout [SKIE](https://skie.touchlab.co/features/swift-code-bundling) uses, so
 moving from it changes nothing on disk.
+
+### Swift from the modules you depend on
+
+Your Swift travels **inside the klib**, so it reaches whoever links that klib. A module that depends
+on yours — in the same build or resolved from a repository — gets your Swift compiled into its own
+framework, and so does an app that links several such modules. Nothing to declare on either side:
+publish the module the way you already do.
 
 ## Configuration
 
@@ -130,6 +171,18 @@ configure. Kotlin releases newer than those listed fall back to the most recent 
 | 2.3.x | 2.3.21 |
 | 2.4.x | 2.4.10 |
 | 2.5.x and newer | 2.5.0 |
+
+## When the Swift does not compile
+
+swiftc runs inside the link task, so its errors come out with that task's output. The command line it
+was given and everything it printed are kept beside the framework:
+
+```
+build/bin/<target>/swift-code-bundling/<binary>/logs/swiftc.log
+```
+
+Anything you add to `freeSwiftCompilerArgs` — `-driver-show-incremental` to have the compiler explain
+what it rebuilds, say — shows up in that log.
 
 ## Known limitations
 

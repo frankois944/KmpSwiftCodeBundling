@@ -15,7 +15,6 @@ object SwiftBundling {
     /** Directory, inside a klib, holding the Swift sources bundled with that klib. */
     const val KLIB_SWIFT_DIRECTORY: String = "default/swift-code-bundling/swift"
 
-    internal const val OPTION_WORK_DIR: String = "workDir"
     internal const val OPTION_SWIFT_VERSION: String = "swiftVersion"
     internal const val OPTION_SWIFT_LIBRARY_EVOLUTION: String = "swiftLibraryEvolution"
     internal const val OPTION_NO_CLANG_MODULE_BREADCRUMBS: String = "noClangModuleBreadcrumbsInStaticFrameworks"

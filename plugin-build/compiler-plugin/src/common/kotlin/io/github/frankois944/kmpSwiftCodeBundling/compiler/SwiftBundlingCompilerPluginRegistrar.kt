@@ -7,7 +7,6 @@ import org.jetbrains.kotlin.backend.konan.driver.phases.CodegenPhase
 import org.jetbrains.kotlin.backend.konan.driver.phases.LinkerPhase
 import org.jetbrains.kotlin.backend.konan.driver.phases.LinkerPhaseInput
 import org.jetbrains.kotlin.config.CompilerConfiguration
-import java.io.File
 
 /**
  * Entry point of the compiler plugin.
@@ -21,11 +20,8 @@ class SwiftBundlingCompilerPluginRegistrar : BaseSwiftBundlingRegistrar() {
     override val supportsK2: Boolean = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
-        val workDirectory = configuration.get(SwiftBundlingConfigurationKeys.WORK_DIR)?.let(::File) ?: return
-
         val options =
             SwiftBundlingOptions(
-                workDirectory = workDirectory,
                 swiftVersion = configuration.get(SwiftBundlingConfigurationKeys.SWIFT_VERSION) ?: DEFAULT_SWIFT_VERSION,
                 swiftLibraryEvolution =
                     configuration.get(SwiftBundlingConfigurationKeys.SWIFT_LIBRARY_EVOLUTION) ?: false,

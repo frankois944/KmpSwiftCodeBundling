@@ -28,7 +28,6 @@ class SwiftCompilerCommandTest {
         relativeSourcePathsInDebugSymbols: Boolean = false,
         freeCompilerArgs: List<String> = emptyList(),
     ) = SwiftBundlingOptions(
-        workDirectory = File("/work"),
         swiftVersion = "5",
         swiftLibraryEvolution = swiftLibraryEvolution,
         noClangModuleBreadcrumbsInStaticFrameworks = noClangModuleBreadcrumbsInStaticFrameworks,
