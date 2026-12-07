@@ -19,6 +19,14 @@ internal fun File.copyToIfDifferent(destination: File) {
     copyTo(destination, overwrite = true)
 }
 
+internal fun File.writeBytesIfDifferent(content: ByteArray) {
+    if (exists() && length() == content.size.toLong() && readBytes().contentEquals(content)) {
+        return
+    }
+
+    writeBytes(content)
+}
+
 internal fun File.writeTextIfDifferent(content: String) {
     if (exists() && readText() == content) {
         return

@@ -21,5 +21,15 @@ internal typealias PhaseContext = org.jetbrains.kotlin.backend.konan.driver.Nati
 internal val frameworkOutputPathKey: CompilerConfigurationKey<String>
     get() = KonanConfigKeys.KONAN_OUTPUT_PATH
 
+/**
+ * The klibs the binary links against, and the ones merged into it (`-Xinclude`). Both were renamed
+ * with the `KONAN_` prefix in 2.4; see the 2.2 variant.
+ */
+internal val linkedLibraryPathsKey: CompilerConfigurationKey<List<String>>
+    get() = KonanConfigKeys.KONAN_LIBRARIES
+
+internal val includedLibraryPathsKey: CompilerConfigurationKey<List<String>>
+    get() = KonanConfigKeys.KONAN_INCLUDED_LIBRARIES
+
 internal val PhaseContext.konanConfig: KonanConfig
     get() = config as KonanConfig

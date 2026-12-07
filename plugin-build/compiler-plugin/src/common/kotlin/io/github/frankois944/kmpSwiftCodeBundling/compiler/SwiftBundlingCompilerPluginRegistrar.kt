@@ -21,16 +21,10 @@ class SwiftBundlingCompilerPluginRegistrar : BaseSwiftBundlingRegistrar() {
     override val supportsK2: Boolean = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
-        val swiftSourcesDirectory = configuration.get(SwiftBundlingConfigurationKeys.SWIFT_SOURCES_DIR)?.let(::File)
-        val workDirectory = configuration.get(SwiftBundlingConfigurationKeys.WORK_DIR)?.let(::File)
-
-        if (swiftSourcesDirectory == null || workDirectory == null) {
-            return
-        }
+        val workDirectory = configuration.get(SwiftBundlingConfigurationKeys.WORK_DIR)?.let(::File) ?: return
 
         val options =
             SwiftBundlingOptions(
-                swiftSourcesDirectory = swiftSourcesDirectory,
                 workDirectory = workDirectory,
                 swiftVersion = configuration.get(SwiftBundlingConfigurationKeys.SWIFT_VERSION) ?: DEFAULT_SWIFT_VERSION,
                 swiftLibraryEvolution =

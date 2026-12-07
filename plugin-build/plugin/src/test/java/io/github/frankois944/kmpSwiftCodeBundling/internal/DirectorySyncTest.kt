@@ -85,17 +85,4 @@ class DirectorySyncTest {
         assertFalse(destination.resolve("gone.swift").exists())
         assertFalse(destination.resolve("goneDir").exists())
     }
-
-    @Test
-    fun `deleteEmptyDirectoriesRecursively keeps only directories holding files`() {
-        val root = temporaryFolder.newFolder("root")
-
-        file(root, "full/a.swift", "a")
-        root.resolve("empty/nested/deeper").mkdirs()
-
-        root.deleteEmptyDirectoriesRecursively()
-
-        assertTrue(root.resolve("full/a.swift").exists())
-        assertFalse(root.resolve("empty").exists())
-    }
 }

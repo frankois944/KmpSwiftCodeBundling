@@ -15,10 +15,9 @@
  * limitations under the License.
  *
  * Based on:
- *     SKIE/common/util/src/main/kotlin/co/touchlab/skie/util/CollisionFreeIdentifier.kt
  *     SKIE/skie-gradle/plugin-util/src/main/kotlin/co/touchlab/skie/plugin/util/LowerCamelCaseName.kt
  *
- * Changes made in this file: rewritten as plain loops over the same behaviour.
+ * Changes made in this file: rewritten as a plain fold over the same behaviour.
  */
 package io.github.frankois944.kmpSwiftCodeBundling.internal
 
@@ -33,14 +32,3 @@ internal fun lowerCamelCaseName(vararg nameParts: String?): String =
                 part.replaceFirstChar { it.uppercase() }
             }
         }.joinToString("")
-
-/** Appends underscores until the identifier no longer collides with an already used one. */
-internal fun String.collisionFreeIdentifier(usedIdentifiers: Set<String>): String {
-    var candidate = this
-
-    while (candidate in usedIdentifiers) {
-        candidate += "_"
-    }
-
-    return candidate
-}

@@ -24,7 +24,8 @@
  *
  * Changes made in this file: those phases are merged into a single step driven from the linker phase, Swift is compiled
  * whole-module instead of through an incremental output file map, and only bundled Swift sources are
- * compiled - there is no generated Swift API here.
+ * compiled - there is no generated Swift API here. The sources are also unpacked here, from the
+ * klibs the compiler was given, rather than received from a build-tool task.
  */
 @file:Suppress("invisible_reference", "invisible_member")
 
@@ -56,7 +57,7 @@ internal class SwiftBundlingLinkerStep(
             return
         }
 
-        val swiftSources = collectSwiftSources()
+        val swiftSources = unpackSwiftSources(konanConfig)
 
         if (swiftSources.isEmpty()) {
             framework.removeSwiftModuleArtifacts()
@@ -78,12 +79,28 @@ internal class SwiftBundlingLinkerStep(
         installIntoFramework(framework, targetTriple, compilation)
     }
 
-    private fun collectSwiftSources(): List<File> =
-        options.swiftSourcesDirectory
-            .walkTopDown()
-            .filter { it.isFile && it.extension == "swift" }
-            .sortedBy { it.absolutePath }
-            .toList()
+    /**
+     * Extracts the Swift bundled in every klib this binary is built from.
+     *
+     * The compiler is given those klibs anyway - the ones it links (`-l`) and the ones it merges in
+     * (`-Xinclude`) - so nothing has to tell this plugin where the Swift is: whatever build tool
+     * drives the compiler, bundled sources travel inside the klibs.
+     */
+    private fun unpackSwiftSources(konanConfig: KonanConfig): List<File> {
+        val klibs =
+            with(konanConfig.configuration) {
+                get(includedLibraryPathsKey).orEmpty() + get(linkedLibraryPathsKey).orEmpty()
+            }.map(::File)
+
+        return BundledSwiftUnpacking.unpack(klibs, unpackedSwiftDirectory)
+    }
+
+    /**
+     * Where the sources extracted from the klibs are written, and the working directory of the Swift
+     * compilation: the output file map keys are paths relative to it.
+     */
+    private val unpackedSwiftDirectory: File
+        get() = options.workDirectory.resolve("unpacked-swift")
 
     /**
      * The framework being produced, or null when this compilation is not producing one.
@@ -130,7 +147,7 @@ internal class SwiftBundlingLinkerStep(
         val isDebug = konanConfig.debug
         val moduleName = framework.frameworkName
 
-        val units = SwiftSourceUnit.from(swiftSources, options.swiftSourcesDirectory)
+        val units = SwiftSourceUnit.from(swiftSources, unpackedSwiftDirectory)
         val output = SwiftCompilationOutput.of(moduleName, moduleDirectory, objectDirectory, units, isDebug)
 
         val outputFileMap = configDirectory.resolve("output-file-map.json")
@@ -164,7 +181,7 @@ internal class SwiftBundlingLinkerStep(
             )
 
         Command(arguments).execute(
-            workingDirectory = options.swiftSourcesDirectory,
+            workingDirectory = unpackedSwiftDirectory,
             logFile = options.workDirectory.resolve("logs/swiftc.log"),
         )
 

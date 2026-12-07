@@ -39,15 +39,15 @@ Tests come in three layers, all under `plugin-build/plugin`:
 
 | Task | What it covers | Where it runs |
 | --- | --- | --- |
-| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — output file map, module map, stale intermediates, framework layout, target triple | any host |
+| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — klib unpacking, output file map, module map, stale intermediates, framework layout, target triple | any host |
 | `test` | Unit tests and TestKit functional tests of the Gradle plugin | any host |
 | `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
 | `kotlinVersionTest` | Links with every supported Kotlin version | macOS, downloads one Kotlin/Native toolchain per version, CI runs it on `main` only |
 
 The compiler plugin's own tests compile against one variant (the newest); the tested code is
-identical in all of them. The logic they cover is deliberately extracted into `SwiftOutputFileMap`,
-`BundledSwiftModuleMap` and `SwiftIntermediates` so it can be tested without a compiler — three past
-bugs lived there.
+identical in all of them. The logic they cover is deliberately extracted into `BundledSwiftUnpacking`,
+`SwiftOutputFileMap`, `BundledSwiftModuleMap` and `SwiftIntermediates` so it can be tested without a
+compiler — three past bugs lived there.
 
 `kotlinVersionTest` is the only one that resolves the plugins from a repository instead of the
 classpath TestKit injects — the only way to vary the Kotlin version, and the same path a consumer
@@ -94,8 +94,12 @@ Four steps, split between the two modules:
 2. The Kotlin compile task's `doLast` (Gradle) — writes those sources into the klib under
    `default/swift-code-bundling/swift`, so they travel with the published module. It is a `doLast`
    and not a task of its own because the klib *is* the compile task's output.
-3. `unpackSwiftSources<…>` (Gradle) — extracts the bundled Swift back out of every klib the binary
-   links against, prefixing file names with their origin to keep them unique.
+3. `BundledSwiftUnpacking` (compiler plugin) — extracts the bundled Swift back out of every klib
+   the binary links against, prefixing file names with their origin to keep them unique. It reads
+   the libraries from the `CompilerConfiguration` (`linkedLibraryPathsKey` / `includedLibraryPathsKey`,
+   renamed in 2.4, hence the compat typealiases) and unpacks them into `work/unpacked-swift`, so no
+   Gradle task stands between the klibs and `swiftc`. The naming — `<origin>/bundled.<origin>.<Source>.swift`
+   — is the contract: those relative paths are the keys of the Swift output file map.
 4. `LinkerPhase` interception (compiler plugin) — runs `swiftc`, adds the resulting object file to
    the ones the native linker receives, then installs `.swiftmodule`, `-Swift.h` and the
    `module <Name>.Swift` entry into the framework.
@@ -333,8 +337,8 @@ Three constraints, each found the hard way with `-driver-show-incremental` (add 
 
 Incrementality also depends on timestamps, so two more things must stay as they are:
 
-- `UnpackSwiftSourcesTask` syncs with `syncDirectoryContentIfDifferent`, leaving unchanged sources
-  untouched instead of rewriting them.
+- `BundledSwiftUnpacking.unpack` writes with `writeBytesIfDifferent`, leaving unchanged sources
+  untouched instead of rewriting them, and deletes the ones no klib provides any more.
 - `prepareFrameworkForSwiftCompilation` copies the Kotlin header, apinotes and module map into the
   work directory only when their content differs. An unconditional copy moves their timestamps and
   makes the Swift compiler rebuild everything, every time.

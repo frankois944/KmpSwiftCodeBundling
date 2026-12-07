@@ -12,12 +12,6 @@ class SwiftBundlingCommandLineProcessor : CommandLineProcessor {
     override val pluginOptions: Collection<AbstractCliOption> =
         listOf(
             CliOption(
-                optionName = SwiftBundlingPluginIds.OPTION_SWIFT_SOURCES_DIR,
-                valueDescription = "path",
-                description = "Directory containing the Swift sources to bundle into the framework",
-                required = true,
-            ),
-            CliOption(
                 optionName = SwiftBundlingPluginIds.OPTION_WORK_DIR,
                 valueDescription = "path",
                 description = "Directory used for the Swift compiler intermediate outputs",
@@ -62,9 +56,6 @@ class SwiftBundlingCommandLineProcessor : CommandLineProcessor {
         configuration: CompilerConfiguration,
     ) {
         when (option.optionName) {
-            SwiftBundlingPluginIds.OPTION_SWIFT_SOURCES_DIR ->
-                configuration.put(SwiftBundlingConfigurationKeys.SWIFT_SOURCES_DIR, value)
-
             SwiftBundlingPluginIds.OPTION_WORK_DIR ->
                 configuration.put(SwiftBundlingConfigurationKeys.WORK_DIR, value)
 

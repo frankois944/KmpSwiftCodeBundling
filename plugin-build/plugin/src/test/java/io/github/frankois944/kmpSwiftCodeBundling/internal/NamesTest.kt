@@ -16,16 +16,6 @@ class NamesTest {
 
     @Test
     fun `lowerCamelCaseName lowercases only the first part`() {
-        assertEquals("unpackSwiftSourcesDebugFramework", lowerCamelCaseName("UnpackSwiftSources", "DebugFramework"))
-    }
-
-    @Test
-    fun `collisionFreeIdentifier returns the name when it is free`() {
-        assertEquals("example", "example".collisionFreeIdentifier(setOf("other")))
-    }
-
-    @Test
-    fun `collisionFreeIdentifier appends underscores until it is free`() {
-        assertEquals("example__", "example".collisionFreeIdentifier(setOf("example", "example_")))
+        assertEquals("processSwiftSourcesIosArm64", lowerCamelCaseName("ProcessSwiftSources", "IosArm64"))
     }
 }

@@ -198,12 +198,11 @@ class SwiftCodeBundlingFunctionalTest {
     }
 
     @Test
-    fun `registers a task for each framework binary`() {
+    fun `registers the bundling tasks`() {
         val result = build("tasks", "--all")
 
         assertTrue(result.output.contains("processSwiftSourcesIosSimulatorArm64"))
-        assertTrue(result.output.contains("unpackSwiftSourcesDebugFrameworkIosSimulatorArm64"))
-        assertTrue(result.output.contains("unpackSwiftSourcesReleaseFrameworkIosSimulatorArm64"))
+        assertTrue(result.output.contains("extractSwiftCodeBundlingCompilerPlugin"))
     }
 
     /**

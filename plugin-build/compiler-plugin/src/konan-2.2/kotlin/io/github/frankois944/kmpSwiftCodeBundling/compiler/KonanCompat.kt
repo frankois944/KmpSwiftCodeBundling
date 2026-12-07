@@ -17,6 +17,16 @@ internal val frameworkOutputPathKey: CompilerConfigurationKey<String>
     get() = KonanConfigKeys.OUTPUT
 
 /**
+ * The klibs the binary links against, and the ones merged into it (`-Xinclude`). Both are read to
+ * find the Swift sources bundled in them.
+ */
+internal val linkedLibraryPathsKey: CompilerConfigurationKey<List<String>>
+    get() = KonanConfigKeys.LIBRARY_FILES
+
+internal val includedLibraryPathsKey: CompilerConfigurationKey<List<String>>
+    get() = KonanConfigKeys.INCLUDED_LIBRARIES
+
+/**
  * From 2.3 on, `config` is declared as a wider compilation config; at the linker phase the instance
  * is always the native one, so the cast holds. It is redundant on 2.2 and harmless there.
  */

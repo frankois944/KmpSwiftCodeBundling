@@ -4,9 +4,6 @@ import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import java.io.File
 
 internal object SwiftBundlingConfigurationKeys {
-    val SWIFT_SOURCES_DIR: CompilerConfigurationKey<String> =
-        CompilerConfigurationKey.create(SwiftBundlingPluginIds.OPTION_SWIFT_SOURCES_DIR)
-
     val WORK_DIR: CompilerConfigurationKey<String> =
         CompilerConfigurationKey.create(SwiftBundlingPluginIds.OPTION_WORK_DIR)
 
@@ -27,7 +24,6 @@ internal object SwiftBundlingConfigurationKeys {
 }
 
 class SwiftBundlingOptions(
-    val swiftSourcesDirectory: File,
     val workDirectory: File,
     val swiftVersion: String,
     val swiftLibraryEvolution: Boolean,

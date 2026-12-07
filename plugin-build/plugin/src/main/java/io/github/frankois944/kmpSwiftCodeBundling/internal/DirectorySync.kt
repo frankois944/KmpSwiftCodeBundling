@@ -18,8 +18,7 @@
  *     SKIE/common/util/src/main/kotlin/co/touchlab/skie/util/cache/DirectorySyncDifferences.kt
  *     SKIE/common/util/src/main/kotlin/co/touchlab/skie/util/cache/FileCopyToIfDifferent.kt
  *
- * Changes made in this file: merged and made sequential, comparing file contents directly; the
- * empty-directory pruning is new.
+ * Changes made in this file: merged and made sequential, comparing file contents directly.
  */
 package io.github.frankois944.kmpSwiftCodeBundling.internal
 
@@ -83,20 +82,4 @@ private fun Path.deleteRecursivelyIfExists() {
     }
 
     deleteIfExists()
-}
-
-/**
- * Removes the directories left behind by a copy whose include pattern matched nothing, so that the
- * synced output only contains real Swift sources.
- */
-internal fun java.io.File.deleteEmptyDirectoriesRecursively() {
-    if (!isDirectory) {
-        return
-    }
-
-    listFiles()?.forEach { it.deleteEmptyDirectoriesRecursively() }
-
-    if (listFiles().isNullOrEmpty()) {
-        delete()
-    }
 }

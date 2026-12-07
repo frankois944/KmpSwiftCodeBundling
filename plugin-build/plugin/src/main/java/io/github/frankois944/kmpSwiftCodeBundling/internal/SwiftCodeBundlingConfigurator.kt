@@ -27,7 +27,6 @@ import io.github.frankois944.kmpSwiftCodeBundling.ExtractCompilerPluginTask
 import io.github.frankois944.kmpSwiftCodeBundling.ProcessSwiftSourcesTask
 import io.github.frankois944.kmpSwiftCodeBundling.SwiftBundling
 import io.github.frankois944.kmpSwiftCodeBundling.SwiftCodeBundlingExtension
-import io.github.frankois944.kmpSwiftCodeBundling.UnpackSwiftSourcesTask
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.file.FileCollection
@@ -211,17 +210,22 @@ internal class SwiftCodeBundlingConfigurator(
         }
     }
 
-    /** Extracts the bundled Swift sources of every linked klib and hands them to the compiler plugin. */
+    /**
+     * Points the compiler plugin at a work directory for this binary and puts it on the link task's
+     * plugin classpath.
+     *
+     * Nothing extracts the bundled Swift here any more: the compiler plugin reads it out of the
+     * klibs the compiler is given, which is also what makes the feature work under a build tool that
+     * cannot run Gradle tasks. The klibs are already inputs of the link task, so a change to a
+     * bundled source still makes it out of date - through the klib that carries it.
+     */
     private fun configureFramework(framework: Framework) {
-        val compilation = framework.compilation
         val binaryDirectory =
             project.layout.buildDirectory.dir(
                 "${SwiftBundling.BUILD_DIRECTORY}/binaries/${framework.target.targetName}/${framework.name}",
             )
 
-        val swiftSourcesDirectory = binaryDirectory.map { it.dir("swift") }
         val workDirectory = binaryDirectory.map { it.dir("work") }
-        val taskName = lowerCamelCaseName("unpackSwiftSources", framework.name, framework.target.targetName)
 
         // An XCFramework is consumed from another machine and possibly another Swift compiler, so
         // its frameworks need a stable ABI whether or not the build asked for one.
@@ -235,26 +239,12 @@ internal class SwiftCodeBundlingConfigurator(
             )
         }
 
-        val unpackTask =
-            project.tasks.register(taskName, UnpackSwiftSourcesTask::class.java) { task ->
-                task.klibs.from(project.configurations.getByName(compilation.compileDependencyConfigurationName))
-                task.klibs.from(compilation.compileTaskProvider.flatMap { it.outputFile })
-                task.output.set(swiftSourcesDirectory)
-
-                // `outputFile` is a Provider<File>, not a Provider<FileSystemLocation>, so Gradle
-                // cannot infer which task produces the klib from it.
-                task.dependsOn(compilation.compileTaskProvider)
-            }
-
         framework.linkTaskProvider.configure { linkTask ->
-            linkTask.inputs.files(unpackTask.flatMap { it.output }).withPropertyName("bundledSwiftSources")
-
             linkTask.compilerPluginClasspath =
                 listOfNotNull(linkTask.compilerPluginClasspath, compilerPluginJar)
                     .reduce(FileCollection::plus)
 
             linkTask.addSwiftBundlingOptions(
-                swiftSourcesDirectory = swiftSourcesDirectory.get().asFile.absolutePath,
                 workDirectory = workDirectory.get().asFile.absolutePath,
                 libraryEvolution = libraryEvolution,
             )
@@ -269,7 +259,6 @@ internal class SwiftCodeBundlingConfigurator(
 
     /** Hands the compiler plugin everything it needs, as `-P` options on the link task. */
     private fun KotlinNativeLink.addSwiftBundlingOptions(
-        swiftSourcesDirectory: String,
         workDirectory: String,
         libraryEvolution: Boolean,
     ) {
@@ -278,7 +267,6 @@ internal class SwiftCodeBundlingConfigurator(
             value: String,
         ) = compilerPluginOptions.addPluginArgument(SwiftBundling.COMPILER_PLUGIN_ID, SubpluginOption(key, value))
 
-        option(SwiftBundling.OPTION_SWIFT_SOURCES_DIR, swiftSourcesDirectory)
         option(SwiftBundling.OPTION_WORK_DIR, workDirectory)
         option(SwiftBundling.OPTION_SWIFT_VERSION, extension.swiftVersion.get())
         option(SwiftBundling.OPTION_SWIFT_LIBRARY_EVOLUTION, libraryEvolution.toString())
