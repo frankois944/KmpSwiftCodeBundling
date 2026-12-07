@@ -37,6 +37,12 @@ internal class AppleFrameworkProject(
      * Gradle Plugin up from their own class loader.
      */
     private val composeVersion: String? = null,
+    /**
+     * When false the project does not apply this Gradle plugin at all, which is how a build tool
+     * that has no Gradle plugin uses the feature: the compiler plugin is handed to the compiler
+     * directly, see [toolchainStyleModule].
+     */
+    private val applyGradlePlugin: Boolean = true,
 ) {
     val frameworkDirectory: File
         get() = root.resolve("build/bin/$target/debugFramework/$FRAMEWORK_NAME.framework")
@@ -117,6 +123,61 @@ internal class AppleFrameworkProject(
         )
         writePlaceholderKotlin("src/commonMain/kotlin/Placeholder.kt")
     }
+
+    /**
+     * A single module built the way a build tool with no Gradle plugin builds one: the compiler
+     * plugin is passed to the Kotlin/Native compiler with `-Xplugin=`, on the klib compilation and
+     * on the link, and its options as `-P plugin:<id>:<key>=<value>`. That is exactly what the
+     * Kotlin Toolchain does with a `compilerPlugins:` entry of a `module.yaml`, and nothing of this
+     * project's Gradle plugin takes part.
+     *
+     * The Swift sits beside the Kotlin, the convention the compiler plugin follows when it is the
+     * one collecting the sources.
+     */
+    fun toolchainStyleModule(compilerPluginJar: File) {
+        writeSettings("")
+        write(
+            "build.gradle.kts",
+            """
+            import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
+
+            plugins {
+                $pluginsBlock
+            }
+
+            kotlin {
+                $target {
+                    binaries.framework {
+                        baseName = "$FRAMEWORK_NAME"
+                    }
+                }
+            }
+
+            val swiftBundling = listOf(
+                "-Xplugin=${compilerPluginJar.absolutePath}",
+                "-P",
+                "plugin:$PLUGIN_ID:swiftVersion=5",
+            )
+
+            // On the compilation only: the Kotlin Gradle Plugin passes a compilation's free
+            // compiler arguments to its link task as well, so both invocations get the plugin -
+            // adding them to the link task too would pass every option twice and fail the link.
+            tasks.withType<KotlinNativeCompile>().configureEach {
+                compilerOptions.freeCompilerArgs.addAll(swiftBundling)
+            }
+            """,
+        )
+        writePlaceholderKotlin("src/commonMain/kotlin/Placeholder.kt")
+    }
+
+    /** The klib this module produces, which is where its bundled Swift has to end up. */
+    val klib: File
+        get() =
+            root
+                .resolve("build/classes/kotlin/$target/main/klib")
+                .listFiles()
+                .orEmpty()
+                .single()
 
     /** Kept on one line: a multi-line insert would defeat the `trimIndent` of the template. */
     private fun skieBlock(configuration: String): String = if (skieVersion == null) "" else "skie { $configuration }"
@@ -222,7 +283,7 @@ internal class AppleFrameworkProject(
         get() =
             listOfNotNull(
                 pluginLine("org.jetbrains.kotlin.multiplatform", kotlinVersion),
-                pluginLine(PLUGIN_ID, kotlinVersion?.let { PLUGIN_VERSION }),
+                PLUGIN_ID.takeIf { applyGradlePlugin }?.let { pluginLine(it, kotlinVersion?.let { PLUGIN_VERSION }) },
                 skieVersion?.let { pluginLine(SKIE_PLUGIN_ID, it) },
                 composeVersion?.let { pluginLine(COMPOSE_COMPILER_PLUGIN_ID, kotlinVersion) },
                 composeVersion?.let { pluginLine(COMPOSE_PLUGIN_ID, it) },
@@ -282,6 +343,18 @@ internal class AppleFrameworkProject(
 
     fun link(vararg extraArguments: String): BuildResult =
         build("linkDebugFramework${target.replaceFirstChar { it.uppercase() }}", *extraArguments)
+
+    fun buildAndFail(vararg arguments: String): BuildResult =
+        GradleRunner
+            .create()
+            .withProjectDir(root)
+            .withArguments(*arguments, "--stacktrace")
+            .apply { if (kotlinVersion == null) withPluginClasspath() }
+            .forwardOutput()
+            .buildAndFail()
+
+    fun linkAndFail(vararg extraArguments: String): BuildResult =
+        buildAndFail("linkDebugFramework${target.replaceFirstChar { it.uppercase() }}", *extraArguments)
 
     fun assembleXCFramework(vararg extraArguments: String): BuildResult =
         build("assemble${FRAMEWORK_NAME}DebugXCFramework", *extraArguments)

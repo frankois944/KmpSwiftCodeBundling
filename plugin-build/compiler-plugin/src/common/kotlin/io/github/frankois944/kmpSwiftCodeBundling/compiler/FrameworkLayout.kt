@@ -33,7 +33,7 @@ class FrameworkLayout(
     isMacosFramework: Boolean,
     isFlat: Boolean = false,
 ) {
-    val frameworkName: String = frameworkDirectory.name.removeSuffix(".framework")
+    val frameworkName: String = frameworkDirectory.name.removeSuffix(FRAMEWORK_SUFFIX)
 
     val parentDirectory: File = frameworkDirectory.parentFile
 
@@ -58,4 +58,9 @@ class FrameworkLayout(
         targetTriple: TargetTriple,
         extension: String,
     ): File = swiftModuleDirectory.resolve("$targetTriple.$extension")
+
+    companion object {
+        /** What tells a framework output path from any other: the compiler never spells it out. */
+        const val FRAMEWORK_SUFFIX: String = ".framework"
+    }
 }

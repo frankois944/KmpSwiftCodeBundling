@@ -59,7 +59,10 @@ fun Test.configureIntegrationTest() {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
 
     testClassesDirs = integrationTestSourceSet.output.classesDirs
-    classpath = integrationTestSourceSet.runtimeClasspath
+    // Plus the main output, for its generated resources: the embedded compiler plugin jars are what
+    // `KotlinToolchainStyleIntegrationTest` hands to the compiler, standing in for a build tool that
+    // resolves them itself. The source set's own classpath does not carry the main output.
+    classpath = integrationTestSourceSet.runtimeClasspath + sourceSets["main"].output
     shouldRunAfter(tasks.test)
 
     // The generated projects resolve the plugin the way a real consumer does, from a repository, so

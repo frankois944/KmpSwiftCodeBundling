@@ -60,8 +60,8 @@ Les quatre étapes décrites dans `CLAUDE.md` :
 
 | Étape | Aujourd'hui | Sous le Kotlin Toolchain |
 | --- | --- | --- |
-| 1. `processSwiftSources<Target>` | tâche Gradle, lit `src/<sourceSet>/swift` | pas de tâche ; à faire dans le compilateur |
-| 2. `doLast` du compile Kotlin → Swift dans le klib | tâche Gradle | pas de `doLast` ; à faire dans le compilateur |
+| 1. `processSwiftSources<Target>` | tâche Gradle, lit `src/<sourceSet>/swift` | **fait** : `BundledSwiftSources` lit le `*.swift` à côté du Kotlin des racines de sources |
+| 2. `doLast` du compile Kotlin → Swift dans le klib | tâche Gradle | **fait** : `SwiftBundlingKlibStep`, depuis un `registerDisposable` |
 | 3. `BundledSwiftUnpacking` | **déjà dans le compiler-plugin** (point A fait), lit les klibs de la `CompilerConfiguration` | **inchangé** |
 | 4. interception de `LinkerPhase` | compiler-plugin | **inchangé** |
 
@@ -98,13 +98,25 @@ partirait au cache de build pour en revenir périmé. **Le compiler-plugin ne re
 chemin** — seulement les options déclaratives de la section C, celles que le toolchain sait écrire
 en YAML.
 
-**B. À la compilation du klib — se passer de `processSwiftSources` et du `doLast`.** Au compile (et
-non au link), le compilateur reçoit les sources fragment par fragment
-(`-Xfragments=`, `-Xfragment-sources=<fragment>:<fichier>`). Le plugin peut en déduire les racines
-de sources, y chercher les `*.swift`, vérifier l'unicité des noms, et les écrire dans le klib produit
-sous `default/swift-code-bundling/swift`. Le klib est écrit par le compilateur, donc cette écriture
-demandait un point d'accroche nouveau — **c'est ce que le prototype de la section 9 a tranché, et il
-fonctionne**.
+**B. À la compilation du klib — se passer de `processSwiftSources` et du `doLast`. _Fait._** Les
+racines de sources Kotlin se lisent dans la `CompilerConfiguration` (`kotlinSourceRoots`, API CLI
+publique, identique de 2.2 à 2.5 — pas besoin des `-Xfragment-sources`). `BundledSwiftSources` y
+cherche les `*.swift`, et c'est là qu'une **convention** est arrêtée : *le Swift est à côté du
+Kotlin*, ce qui tombe juste pour des répertoires qualifiés par plateforme (`src/`, `src@ios/`) et ne
+demande rien à déclarer. Les noms de fichiers en double sont refusés à l'enregistrement du plugin,
+donc la compilation échoue proprement.
+
+`SwiftBundlingKlibStep` écrit ensuite les sources dans le klib produit, sous
+`default/swift-code-bundling/swift`, depuis un `registerDisposable` — API publique du registrar,
+présente de 2.2 à 2.5, donc aucun shim par version. Klib répertoire et klib zip sont tous les deux
+gérés, et un klib est reconnu à son manifeste : le plugin est passé à *toutes* les compilations du
+module, y compris celle d'un exécutable, qu'il ne faut pas ouvrir comme une archive.
+
+**Les deux moitiés ne se marchent pas sur les pieds** : le plugin Gradle ne met le compiler-plugin
+que sur le `compilerPluginClasspath` de la tâche de *link*, donc dans un build Gradle les étapes 1
+et 2 côté compilateur ne sont jamais chargées. Un outil qui passe le plugin à toutes les invocations
+— le Kotlin Toolchain — obtient les quatre étapes du compilateur seul. Rien ne dit au plugin dans
+quel cas il est : il regarde ce que le compilateur produit (klib → 1 et 2, framework → 3 et 4).
 
 **C. Les options restantes sont déclaratives**, donc directement exprimables en YAML :
 `swiftVersion`, `swiftLibraryEvolution`, `noClangModuleBreadcrumbs`, `relativeSourcePaths`,
@@ -252,13 +264,14 @@ c'est le seul avantage qui reste à la voie réflexive.
 
 - ~~le point A, la lecture des klibs depuis la `CompilerConfiguration` au link~~ — **fait**, voir le
   point A de la section 4 ; `UnpackSwiftSourcesTask` et l'option `swiftSourcesDir` n'existent plus ;
-- la découverte des sources Swift sans option explicite ; c'est du globbing de fichiers à partir des
-  racines de sources (`-Xfragment-sources=`), plus une convention à arrêter ;
+- ~~la découverte des sources Swift sans option explicite~~ — **fait**, voir le point B : convention
+  « le Swift à côté du Kotlin », racines lues dans `kotlinSourceRoots` ;
 - ~~la dérivation de `workDir` depuis le chemin de sortie~~ — **fait** ; l'option a disparu, et avec
   elle la seule option déclarée obligatoire par notre `CommandLineProcessor`.
 
-**Le prototype a été retiré de l'arbre** une fois la mesure faite, et il n'a jamais été commité : il
-n'en reste que cette section. De quoi le refaire à l'identique, puisque c'est tout ce qu'il était :
+**Le prototype a été retiré de l'arbre** une fois la mesure faite, et il n'a jamais été commité ;
+`SwiftBundlingKlibStep` est sa version définitive, écrite ensuite. Ce qui suit décrit le prototype
+tel qu'il était mesuré, et reste la trace de ce qui a été vérifié :
 
 - `SwiftBundlingKlibStep(swiftSourcesDirectory, outputPath)` dans le compiler-plugin — résoudre le
   klib depuis `outputPath` (essayer tel quel puis avec `.klib` ; accepter un répertoire contenant
@@ -273,6 +286,23 @@ n'en reste que cette section. De quoi le refaire à l'identique, puisque c'est t
 Le chemin de sortie se lit avec la clé que le plugin utilise déjà pour le framework
 (`frameworkOutputPathKey`), qui est bien renseignée pour une compilation de klib — c'est ce qui rend
 l'étape indépendante de Gradle.
+
+### 9.1 Ce qui est vérifié depuis, et comment
+
+`KotlinToolchainStyleIntegrationTest` construit un projet **sans aucun plugin Gradle de ce dépôt** et
+passe le jar du compiler-plugin au compilateur Kotlin/Native avec `-Xplugin=`, plus ses options en
+`-P plugin:<id>:<clé>=<valeur>` : exactement ce qu'une entrée `compilerPlugins:` d'un `module.yaml`
+produit. Trois cas : le Swift à côté du Kotlin arrive dans le klib puis dans le framework (symbole,
+`.swiftmodule`, entrée `module <Nom>.Swift`) ; un répertoire de plateforme (`src/iosMain/kotlin`) est
+couvert aussi ; deux fichiers de même nom font échouer la compilation avec notre message.
+
+Un détail du harnais qui a coûté un aller-retour : le Kotlin Gradle Plugin transmet les
+`freeCompilerArgs` d'une compilation à sa tâche de link, donc les poser *aussi* sur le link passe
+chaque option deux fois et le compilateur refuse (`Multiple values are not allowed for plugin
+option`). Les poser sur la seule compilation suffit à toucher les deux invocations.
+
+**Il ne reste donc, pour un utilisateur du toolchain, que la publication des jars** sur un dépôt
+Maven que le toolchain sache résoudre (voir 10.4).
 
 ## 10. Faire cohabiter les deux façades sur un noyau commun
 
@@ -328,17 +358,16 @@ seulement. Les variantes ont donc besoin de Maven Central ou d'un dépôt ordina
 de publication** que le dépôt n'a pas, avec signature PGP, identifiants Central, une étape de plus en
 CI, et cinq artefacts par release au lieu d'un.
 
-### 10.3 Sans les points A et B, la façade Toolchain ne sert à rien
+### 10.3 Sans les points A et B, la façade Toolchain ne sert à rien — _les deux sont faits_
 
-Le noyau ne fait aujourd'hui que l'étape 4 (le link). Les étapes 1 à 3 sont des tâches Gradle. Un
-utilisateur Toolchain qui déclarerait le plugin obtiendrait donc un framework **sans son Swift**, et
+Le noyau ne faisait que l'étape 4 (le link) ; les étapes 1 à 3 étaient des tâches Gradle. Un
+utilisateur Toolchain qui aurait déclaré le plugin aurait obtenu un framework **sans son Swift**, et
 silencieusement — exactement le mode de défaillance qui vaut à ce dépôt sa recette de vérification.
-Les points A et B de la section 4 ne sont pas des améliorations : ce sont la condition d'entrée. B est
-prouvé (§9), A reste à faire.
+Les points A et B n'étaient donc pas des améliorations, mais la condition d'entrée.
 
-C'est aussi ce qui *crée* la base de code partagée demandée : aujourd'hui les ~2 500 lignes sont
-coupées en ~1 100 côté Gradle et ~1 400 côté compilateur ; après A et B, l'essentiel est dans le noyau
-et la façade Gradle se réduit à de la configuration plus ce que Gradle seul sait faire.
+Les deux sont faits, et vérifiés sans aucun plugin Gradle (§9.1). C'est aussi ce qui *crée* la base de
+code partagée demandée : le noyau fait désormais les quatre étapes, et la façade Gradle garde la
+configuration plus ce que Gradle seul sait faire — XCFramework, fat frameworks, détection de SKIE.
 
 ### 10.4 Trois asymétries à assumer
 
@@ -378,12 +407,16 @@ C'est la différence entre « on supporte le Toolchain » et « on croit que ça
 
 ### 10.6 Chemin, premier pas utile seul
 
-1. Refactoring A + B : le noyau devient autosuffisant. Utile avec ou sans Toolchain.
+1. ~~Refactoring A + B : le noyau devient autosuffisant~~ — **fait**, et utile au chemin Gradle
+   aussi : trois tâches en moins, plus aucun chemin absolu sérialisé.
 2. Garde-fou de version dans le noyau. Utile au chemin Gradle aussi.
 3. Test de concordance des constantes.
 4. `maven-publish` sur les quatre satellites, embarquement inchangé, et mise en place de Central.
-5. README et docs : table des coordonnées par version de Kotlin.
-6. Le lot `toolchainTest`.
+   **C'est le seul point qui bloque encore un utilisateur du toolchain.**
+5. README et docs : table des coordonnées par version de Kotlin. (README : section « With the Kotlin
+   Toolchain » écrite, avec son avertissement sur le point 4.)
+6. Le lot `toolchainTest` — le vrai CLI `kotlin` sur un projet fixture. `KotlinToolchainStyleIntegrationTest`
+   couvre déjà ce que le compilateur fait seul ; ce lot couvrirait ce que le toolchain fait autour.
 7. Annoncer le support — pas avant 6.
 
 Ce qui empire, dit franchement : cinq artefacts et deux canaux de publication par release, une

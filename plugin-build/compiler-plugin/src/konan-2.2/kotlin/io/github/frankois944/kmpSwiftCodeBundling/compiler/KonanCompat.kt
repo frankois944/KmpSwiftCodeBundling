@@ -13,7 +13,7 @@ internal typealias KonanConfigKeys = org.jetbrains.kotlin.backend.konan.KonanCon
 
 internal typealias PhaseContext = org.jetbrains.kotlin.backend.konan.driver.PhaseContext
 
-internal val frameworkOutputPathKey: CompilerConfigurationKey<String>
+internal val outputPathKey: CompilerConfigurationKey<String>
     get() = KonanConfigKeys.OUTPUT
 
 /**

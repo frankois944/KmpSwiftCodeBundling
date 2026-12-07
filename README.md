@@ -56,11 +56,11 @@ src/
 
 ### With the Kotlin Toolchain
 
-> **Not usable yet — this is the shape it will take.** Two pieces are missing: the compiler
-> artifacts are not published to a Maven repository the Toolchain can resolve, and a module the
-> Toolchain builds cannot yet bundle its *own* Swift (collecting it is a Gradle task today, so only
-> Swift coming from a dependency built with Gradle reaches the framework). Progress and the remaining
-> unknowns are in [docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
+> **One piece is still missing: the compiler artifacts are not published to a Maven repository the
+> Toolchain can resolve yet**, so the `dependency:` below does not download. Everything else works
+> and is tested - the whole pipeline runs inside the compiler, with no build-tool support beyond
+> `-Xplugin=`. The remaining work is in
+> [docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
 
 The [Kotlin Toolchain](https://kotlin-toolchain.org) runs no Gradle plugin, but it does load a Kotlin
 compiler plugin by Maven coordinates — and the compiler plugin *is* the engine of this feature, so
@@ -83,8 +83,13 @@ you; here you name it. The `options:` are the same ones the `swiftCodeBundling {
 their [configuration](#configuration) names — `freeSwiftCompilerArgs` excepted, which takes a single
 argument there, `options:` being a plain map.
 
-The Swift goes beside the Kotlin, in the platform-qualified directory it belongs to — `src/` for
-every target, `src@ios/` for the iOS ones.
+The Swift goes **beside the Kotlin**, in the platform-qualified directory it belongs to — `src/` for
+every target, `src@ios/` for the iOS ones. There is no `swift` directory to declare: the compiler
+plugin looks for `*.swift` in the source directories it is compiling, writes them into the klib
+itself, and reads them back out of every klib at link time.
+
+One consequence worth knowing: a directory holding Swift but no Kotlin is never passed to the
+compiler, so it is invisible to the plugin. One `.kt` file in it is enough.
 
 ## Writing the Swift
 

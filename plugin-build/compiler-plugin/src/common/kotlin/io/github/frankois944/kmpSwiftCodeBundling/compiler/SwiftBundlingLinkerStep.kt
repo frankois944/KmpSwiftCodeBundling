@@ -107,9 +107,13 @@ internal class SwiftBundlingLinkerStep(
      * directory is just as conclusive.
      */
     private fun KonanConfig.frameworkLayout(): FrameworkLayout? {
-        val outputPath = configuration.get(frameworkOutputPathKey) ?: return null
+        val outputPath = configuration.get(outputPathKey) ?: return null
         val directory =
-            if (outputPath.endsWith(FRAMEWORK_SUFFIX)) File(outputPath) else File(outputPath + FRAMEWORK_SUFFIX)
+            if (outputPath.endsWith(FrameworkLayout.FRAMEWORK_SUFFIX)) {
+                File(outputPath)
+            } else {
+                File(outputPath + FrameworkLayout.FRAMEWORK_SUFFIX)
+            }
 
         val isMacos = (platform.configurables as? AppleConfigurables)?.bundlingTargetTriple()?.isMacos == true
 
@@ -294,8 +298,4 @@ internal class SwiftBundlingLinkerStep(
 
     private val KonanConfig.isStaticFramework: Boolean
         get() = configuration.getBoolean(KonanConfigKeys.STATIC_FRAMEWORK)
-
-    private companion object {
-        const val FRAMEWORK_SUFFIX = ".framework"
-    }
 }

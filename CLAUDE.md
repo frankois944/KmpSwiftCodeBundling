@@ -39,15 +39,22 @@ Tests come in three layers, all under `plugin-build/plugin`:
 
 | Task | What it covers | Where it runs |
 | --- | --- | --- |
-| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — klib unpacking, work layout, output file map, module map, stale intermediates, framework layout, target triple | any host |
+| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — source discovery, klib bundling and unpacking, work layout, output file map, module map, stale intermediates, framework layout, target triple | any host |
 | `test` | Unit tests and TestKit functional tests of the Gradle plugin | any host |
-| `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
+| `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, the compiler plugin alone with no Gradle plugin, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
 | `kotlinVersionTest` | Links with every supported Kotlin version | macOS, downloads one Kotlin/Native toolchain per version, CI runs it on `main` only |
 
 The compiler plugin's own tests compile against one variant (the newest); the tested code is
-identical in all of them. The logic they cover is deliberately extracted into `BundledSwiftUnpacking`,
-`SwiftBundlingWorkLayout`, `SwiftOutputFileMap`, `BundledSwiftModuleMap` and `SwiftIntermediates` so
-it can be tested without a compiler — three past bugs lived there.
+identical in all of them. The logic they cover is deliberately extracted into `BundledSwiftSources`,
+`SwiftBundlingKlibStep`, `BundledSwiftUnpacking`, `SwiftBundlingWorkLayout`, `SwiftOutputFileMap`,
+`BundledSwiftModuleMap` and `SwiftIntermediates` so it can be tested without a compiler — three past
+bugs lived there.
+
+`KotlinToolchainStyleIntegrationTest` is the one that proves the compiler half stands on its own: it
+applies no plugin of ours, passes the compiler plugin jar to the Kotlin/Native compilation with
+`-Xplugin=` and checks the Swift reaches the klib and then the framework. Note *where* it passes it:
+the Kotlin Gradle Plugin hands a compilation's free compiler arguments to its link task too, so
+setting them on the link task as well would pass every option twice and fail the link.
 
 `kotlinVersionTest` is the only one that resolves the plugins from a repository instead of the
 classpath TestKit injects — the only way to vary the Kotlin version, and the same path a consumer
@@ -86,14 +93,21 @@ cat example/build/bin/*/swift-code-bundling/*/logs/swiftc.log   # the swiftc com
 
 ## How the feature works
 
-Four steps, split between the two modules:
+Four steps. The first two exist twice — once in Gradle, once in the compiler — and the last two only
+in the compiler:
 
-1. `processSwiftSources<Target>` (Gradle) — collects `src/<sourceSet>/swift/**/*.swift` for a
-   compilation and rejects duplicate file names (Swift requires unique file names within a module,
-   whatever the path).
-2. The Kotlin compile task's `doLast` (Gradle) — writes those sources into the klib under
-   `default/swift-code-bundling/swift`, so they travel with the published module. It is a `doLast`
-   and not a task of its own because the klib *is* the compile task's output.
+1. **Collecting the sources.** `processSwiftSources<Target>` (Gradle) collects
+   `src/<sourceSet>/swift/**/*.swift` for a compilation, or `BundledSwiftSources` (compiler plugin)
+   collects the `*.swift` sitting beside the Kotlin of every source root the compiler was given.
+   Both reject duplicate file names (Swift requires unique file names within a module, whatever the
+   path).
+2. **Putting them in the klib**, under `default/swift-code-bundling/swift`, so they travel with the
+   published module: the Kotlin compile task's `doLast` (Gradle), or `SwiftBundlingKlibStep`
+   (compiler plugin). Neither is a task of its own, because the klib *is* the compile's output - on
+   the Gradle side a `doLast`, on the compiler side a disposable registered on the plugin registrar,
+   which the compiler runs at the end of the compilation. The compiler-side step handles a klib that
+   is a zip as well as one that is a directory, and recognises a klib by its manifest - it is handed
+   every compilation of a module, an executable's among them.
 3. `BundledSwiftUnpacking` (compiler plugin) — extracts the bundled Swift back out of every klib
    the binary links against, prefixing file names with their origin to keep them unique. It reads
    the libraries from the `CompilerConfiguration` (`linkedLibraryPathsKey` / `includedLibraryPathsKey`,
@@ -110,6 +124,17 @@ written to — `build/bin/<target>/swift-code-bundling/<binary>/`. Beside it and
 because that directory is `KotlinNativeLink`'s output directory and the task is `@CacheableTask`:
 incremental Swift state left there would be stored in the build cache and restored stale. This is
 also what lets the same jar work under a build tool that can only pass static strings as options.
+
+### Which half runs where
+
+The Gradle plugin puts the compiler plugin on the **link** task's plugin classpath only, so steps 1
+and 2 never run twice: inside a Gradle build the compiler plugin is not even loaded while the klib is
+compiled. A build tool that passes the plugin to every Kotlin/Native invocation - the Kotlin
+Toolchain does, and so does `KotlinToolchainStyleIntegrationTest` - gets all four steps from the
+compiler alone, with no build-tool support beyond `-Xplugin=`.
+
+Nothing tells the plugin which case it is in: it reads what the compiler is producing. A klib output
+means steps 1 and 2, a framework output means 3 and 4.
 
 ### Phase interception
 
