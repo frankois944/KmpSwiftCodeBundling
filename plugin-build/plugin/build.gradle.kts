@@ -137,7 +137,7 @@ val embedCompilerPlugins =
         from(embeddedCompilerPlugins) {
             into(embeddedCompilerPluginsPath)
         }
-        // `compiler-plugin-kotlin-2.5-0.2.1.jar` -> `compiler-plugin-kotlin-2.5.jar`: the plugin
+        // `compiler-plugin-kotlin-2.5-0.3.0.jar` -> `compiler-plugin-kotlin-2.5.jar`: the plugin
         // looks its jar up by Kotlin variant only, the version is its own.
         rename("""(compiler-plugin-kotlin-\d+\.\d+)-.+\.jar""", "$1.jar")
 
