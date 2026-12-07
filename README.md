@@ -128,7 +128,8 @@ configure. Kotlin releases newer than those listed fall back to the most recent 
 | --- | --- |
 | 2.2.x | 2.2.21 |
 | 2.3.x | 2.3.21 |
-| 2.4.x and newer | 2.4.10 |
+| 2.4.x | 2.4.10 |
+| 2.5.x and newer | 2.5.0 |
 
 ## Known limitations
 

@@ -43,5 +43,6 @@ include(":plugin")
 include(":compiler-plugin-kotlin-2.2")
 include(":compiler-plugin-kotlin-2.3")
 include(":compiler-plugin-kotlin-2.4")
+include(":compiler-plugin-kotlin-2.5")
 
-project(":compiler-plugin-kotlin-2.4").projectDir = file("compiler-plugin")
+project(":compiler-plugin-kotlin-2.5").projectDir = file("compiler-plugin")

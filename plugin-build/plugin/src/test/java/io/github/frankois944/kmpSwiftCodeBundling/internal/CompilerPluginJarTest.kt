@@ -17,6 +17,7 @@ class CompilerPluginJarTest {
         assertEquals("compiler-plugin-kotlin-2.2", jarFor("2.2.21"))
         assertEquals("compiler-plugin-kotlin-2.3", jarFor("2.3.0"))
         assertEquals("compiler-plugin-kotlin-2.4", jarFor("2.4.10"))
+        assertEquals("compiler-plugin-kotlin-2.5", jarFor("2.5.0"))
     }
 
     @Test
@@ -24,13 +25,20 @@ class CompilerPluginJarTest {
         assertEquals("compiler-plugin-kotlin-2.3", jarFor("2.3.21"))
         assertEquals("compiler-plugin-kotlin-2.4", jarFor("2.4.0-RC2"))
         assertEquals("compiler-plugin-kotlin-2.2", jarFor("2.2.0-Beta1"))
+        assertEquals("compiler-plugin-kotlin-2.5", jarFor("2.5.0-RC2"))
     }
 
     @Test
     fun `falls back to the newest known variant for later versions`() {
         // Failing on the day a new Kotlin is released would be worse than trying.
-        assertEquals("compiler-plugin-kotlin-2.4", jarFor("2.5.0"))
-        assertEquals("compiler-plugin-kotlin-2.4", jarFor("3.0.0"))
+        assertEquals("compiler-plugin-kotlin-2.5", jarFor("2.6.0"))
+        assertEquals("compiler-plugin-kotlin-2.5", jarFor("3.0.0"))
+    }
+
+    /** The embedded jars and the version mapping must agree, or a supported version finds no jar. */
+    @Test
+    fun `lists every supported variant`() {
+        assertEquals(listOf("2.2", "2.3", "2.4", "2.5"), CompilerPluginJar.variants)
     }
 
     @Test

@@ -28,7 +28,7 @@ it is `example/`.
 - `plugin-build/plugin` — the Gradle plugin. Sources are under `src/main/java/` (template quirk,
   not Java). Depends on the Kotlin Gradle Plugin as `compileOnly`.
 - `plugin-build/compiler-plugin` — a Kotlin/Native **compiler** plugin, loaded inside the compiler
-  (project `:compiler-plugin-kotlin-2.4`).
+  (project `:compiler-plugin-kotlin-2.5`).
   It must never see a Gradle class; `kotlin-native-compiler-embeddable` and the stdlib are
   `compileOnly` so nothing is bundled.
 - `example` — KMP module producing the `ExampleKit` framework for `iosArm64`, `iosSimulatorArm64`
@@ -39,7 +39,7 @@ Tests come in three layers, all under `plugin-build/plugin`:
 
 | Task | What it covers | Where it runs |
 | --- | --- | --- |
-| `-p plugin-build :compiler-plugin-kotlin-2.4:test` | The pure parts of the compiler plugin — output file map, module map, stale intermediates, framework layout, target triple | any host |
+| `-p plugin-build :compiler-plugin-kotlin-2.5:test` | The pure parts of the compiler plugin — output file map, module map, stale intermediates, framework layout, target triple | any host |
 | `test` | Unit tests and TestKit functional tests of the Gradle plugin | any host |
 | `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
 | `kotlinVersionTest` | Links with every supported Kotlin version | macOS, downloads one Kotlin/Native toolchain per version, CI runs it on `main` only |
@@ -225,14 +225,15 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
 - `plugin-build/compiler-plugin/src/common` — everything.
 - `src/konan-2.2`, `src/konan-2.4`, `src/registrar-2.2`, `src/registrar-2.3` — only the names
   JetBrains renamed, as typealiases. Two independent axes: the registrar changed in 2.3, the
-  Kotlin/Native config types in 2.4.
+  Kotlin/Native config types in 2.4. Kotlin 2.5 renamed nothing we use and compiles the same
+  directories as 2.4, plus the `MessageCollectorAccess` opt-in in its build file (see the table).
 - One Gradle project per variant, named after the jar it produces:
-  `:compiler-plugin-kotlin-2.4` (directory `plugin-build/compiler-plugin`, deliberately neutral)
-  owns the sources, the tests and the detekt/ktlint configuration; `:compiler-plugin-kotlin-2.2` and
-  `:compiler-plugin-kotlin-2.3` point their source directories back at it and compile the same files
-  against an older compiler. Their linter tasks are disabled, so the shared files are never read by
+  `:compiler-plugin-kotlin-2.5` (directory `plugin-build/compiler-plugin`, deliberately neutral)
+  owns the sources, the tests and the detekt/ktlint configuration; `:compiler-plugin-kotlin-2.2`,
+  `:compiler-plugin-kotlin-2.3` and `:compiler-plugin-kotlin-2.4` point their source directories back
+  at it and compile the same files against an older compiler. Their linter tasks are disabled, so the shared files are never read by
   two projects at once.
-- **Shipping:** `:plugin`'s `embedCompilerPlugins` task copies the three jars into its generated
+- **Shipping:** `:plugin`'s `embedCompilerPlugins` task copies the four jars into its generated
   resources as `io/github/frankois944/kmpSwiftCodeBundling/compiler-plugins/compiler-plugin-kotlin-<variant>.jar`
   and fails if one is missing. At run time `CompilerPluginJar` maps `project.getKotlinPluginVersion()`
   to a variant (anything newer than the last known one falls back to it), and the
@@ -251,10 +252,14 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
   one disables the automatic substitution, and with it the lookup that lets `:example` apply the
   Gradle plugin by id.
 
-Adding a Kotlin version means: a catalog entry, a new project (copy the newest one, move the
-sources of the previous newest into it), an entry in `compilerPluginVariants` in
-`plugin-build/plugin/build.gradle.kts`, a branch in `CompilerPluginJar.variantFor` (and its
-`NEWEST_SUPPORTED_MINOR`), and a new compat directory only if something was renamed. What changed so far:
+Adding a Kotlin version means: a catalog entry; pointing the owner project (`compiler-plugin/`) at
+the new compiler and renaming it after the new jar in `plugin-build/settings.gradle.kts`, while the
+previous newest gets a thin project of its own (copy one, adjust its version and compat directories);
+the owner's new name in the root `reformatAll`; an entry in `compilerPluginVariants` in
+`plugin-build/plugin/build.gradle.kts`; `CompilerPluginJar.NEWEST_SUPPORTED_MINOR` (the mapping is
+derived from it); the README table; and a new compat directory only if something was renamed. A
+new version needs its own jar even when nothing was renamed: the jars are not binary compatible.
+What changed so far:
 
 | API | Change |
 | --- | --- |
@@ -262,6 +267,8 @@ sources of the previous newest into it), an entry in `compilerPluginVariants` in
 | `KonanConfig` | became `NativeSecondStageCompilationConfig` in 2.4 |
 | `KonanConfigKeys` | became `NativeConfigurationKeys` in 2.4, `OUTPUT` renamed `KONAN_OUTPUT_PATH` |
 | `PhaseContext` | became `NativePhaseContext` in 2.4 |
+| `LinkerPhaseInput` | gained `cacheInfo` and `extraLinkerFlags` in 2.5 — source compatible, but `copy$default` changed signature, so the 2.4 jar would throw `NoSuchMethodError` inside a 2.5 compiler |
+| `CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY` | behind the error-level opt-in `org.jetbrains.kotlin.config.MessageCollectorAccess` in 2.5 (so is `CompilerConfiguration.messageCollector`). The marker does not exist earlier, so it is opted into from the build file of every project compiled against 2.5+, not in the shared sources |
 
 `LINKER_ARGS`, `STATIC_FRAMEWORK` and `DEBUG_PREFIX_MAP` kept their names, so the typealias covers
 them. `CompilerOutputKind` is deliberately not used: the framework is recognised from its output

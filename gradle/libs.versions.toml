@@ -5,6 +5,7 @@ kotlin = "2.4.10"
 kotlinCompiler22 = "2.2.21"
 kotlinCompiler23 = "2.3.21"
 kotlinCompiler24 = "2.4.10"
+kotlinCompiler25 = "2.5.0"
 ktlintGradle = "13.1.0"
 # SKIE, applied for real by the coexistence integration test. It must support the `kotlin`
 # version above, or it fails the build instead of loading.

@@ -9,7 +9,7 @@ plugins {
 /**
  * The Kotlin 2.2 build of the compiler plugin.
  *
- * The sources, the tests and the linter configuration all live in `:compiler-plugin-kotlin-2.4`, which builds
+ * The sources, the tests and the linter configuration all live in `:compiler-plugin-kotlin-2.5`, which builds
  * the newest supported Kotlin version; this project compiles the very same files against an older
  * compiler. Its jar is not published: it is embedded in the Gradle plugin's jar (see
  * `plugin-build/plugin/build.gradle.kts`).
@@ -54,7 +54,7 @@ tasks.withType<KotlinCompile>().configureEach {
     }
 }
 
-// These files are linted in `:compiler-plugin-kotlin-2.4`. Linting them here as well would have two projects
+// These files are linted in `:compiler-plugin-kotlin-2.5`. Linting them here as well would have two projects
 // reading - and `ktlintFormat` writing - the same files at the same time.
 tasks.matching { it.name.startsWith("ktlint") || it.name.startsWith("detekt") }.configureEach {
     enabled = false

@@ -21,7 +21,7 @@ internal object CompilerPluginJar {
 
     private const val KOTLIN_MAJOR = 2
     private const val OLDEST_SUPPORTED_MINOR = 2
-    private const val NEWEST_SUPPORTED_MINOR = 4
+    private const val NEWEST_SUPPORTED_MINOR = 5
 
     /** Every variant embedded in the jar, oldest first. */
     val variants: List<String> = (OLDEST_SUPPORTED_MINOR..NEWEST_SUPPORTED_MINOR).map { "$KOTLIN_MAJOR.$it" }
@@ -60,10 +60,12 @@ internal object CompilerPluginJar {
     private fun variantFor(kotlinVersion: String): String {
         val (major, minor) = parseVersion(kotlinVersion)
 
+        // Derived from the same bounds as [variants], so adding a Kotlin version means moving
+        // NEWEST_SUPPORTED_MINOR and nothing else here.
         return when {
-            major > KOTLIN_MAJOR || (major == KOTLIN_MAJOR && minor >= NEWEST_SUPPORTED_MINOR) -> "2.4"
-            major == KOTLIN_MAJOR && minor == NEWEST_SUPPORTED_MINOR - 1 -> "2.3"
-            major == KOTLIN_MAJOR && minor == OLDEST_SUPPORTED_MINOR -> "2.2"
+            major > KOTLIN_MAJOR || (major == KOTLIN_MAJOR && minor >= NEWEST_SUPPORTED_MINOR) ->
+                "$KOTLIN_MAJOR.$NEWEST_SUPPORTED_MINOR"
+            major == KOTLIN_MAJOR && minor >= OLDEST_SUPPORTED_MINOR -> "$KOTLIN_MAJOR.$minor"
             else ->
                 error(
                     "Kotlin $kotlinVersion is not supported by the KMP Swift code bundling plugin, which needs " +

@@ -14,20 +14,22 @@ plugins {
  * which extracts the one matching the Kotlin version of the consuming build. None of them is
  * published on its own.
  *
- * This project - `:compiler-plugin-kotlin-2.4`, whose directory is deliberately named after no
+ * This project - `:compiler-plugin-kotlin-2.5`, whose directory is deliberately named after no
  * Kotlin version - owns the sources, the tests and the linter configuration, and builds the newest
- * supported version. The older ones are `:compiler-plugin-kotlin-2.2` and
- * `:compiler-plugin-kotlin-2.3`, which point their source directories back here.
+ * supported version. The older ones are `:compiler-plugin-kotlin-2.2`, `:compiler-plugin-kotlin-2.3`
+ * and `:compiler-plugin-kotlin-2.4`, which point their source directories back here.
  */
-val kotlinCompilerVersion = libs.versions.kotlinCompiler24.get()
-val artifactName = "compiler-plugin-kotlin-2.4"
+val kotlinCompilerVersion = libs.versions.kotlinCompiler25.get()
+val artifactName = "compiler-plugin-kotlin-2.5"
 
 /** KGP adds a `kotlin` source directory set to every Java source set, without a typed accessor. */
 val SourceSet.kotlinSources: SourceDirectorySet
     get() = (this as ExtensionAware).extensions.getByName("kotlin") as SourceDirectorySet
 
 // `src/common` holds everything; the compat directories only the handful of names JetBrains renamed.
-// Two independent axes: the registrar changed in 2.3, the Kotlin/Native config types in 2.4.
+// Two independent axes: the registrar changed in 2.3, the Kotlin/Native config types in 2.4. Kotlin
+// 2.5 renamed nothing we use, so it compiles the same directories as 2.4 - against its own compiler,
+// because the jars are not binary compatible (`LinkerPhaseInput` gained fields, so its `copy` changed).
 sourceSets.named("main") {
     kotlinSources.setSrcDirs(
         listOf(
@@ -78,5 +80,10 @@ tasks.withType<KotlinCompile>().configureEach {
         // Compiler plugin entry points (CompilerPluginRegistrar, CommandLineProcessor) are all
         // marked experimental; there is no stable alternative to opt out of.
         optIn.add("org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi")
+        // Kotlin 2.5 put `MESSAGE_COLLECTOR_KEY` behind this error-level opt-in. The marker does not
+        // exist before 2.5, so the shared sources cannot name it: it is opted into here instead, and
+        // must stay on every project compiled against Kotlin 2.5 or newer - including this one's
+        // thin copy once a newer Kotlin takes over this directory.
+        optIn.add("org.jetbrains.kotlin.config.MessageCollectorAccess")
     }
 }
