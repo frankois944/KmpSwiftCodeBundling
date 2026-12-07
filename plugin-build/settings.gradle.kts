@@ -36,7 +36,9 @@ rootProject.name = ("io.github.frankois944.kmpSwiftCodeBundling")
 include(":plugin")
 
 // One project per Kotlin version the compiler plugin is built for, named after the jar it produces.
-// None is published: `:plugin` embeds all of their jars in its own.
+// `:plugin` embeds all of their jars in its own and resolves none of them from a repository; they
+// are published to Maven Central as well, for build tools that take a compiler plugin by
+// coordinates instead of a Gradle plugin.
 //
 // The sources are shared and belong to no single Kotlin version, so they stay in a neutral
 // directory; the project that compiles the newest version simply points at it.

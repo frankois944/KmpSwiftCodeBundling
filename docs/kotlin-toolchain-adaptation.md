@@ -301,8 +301,8 @@ Un détail du harnais qui a coûté un aller-retour : le Kotlin Gradle Plugin tr
 chaque option deux fois et le compilateur refuse (`Multiple values are not allowed for plugin
 option`). Les poser sur la seule compilation suffit à toucher les deux invocations.
 
-**Il ne reste donc, pour un utilisateur du toolchain, que la publication des jars** sur un dépôt
-Maven que le toolchain sache résoudre (voir 10.4).
+Il ne restait donc, pour un utilisateur du toolchain, que la publication des jars sur un dépôt Maven
+que le toolchain sache résoudre — **faite aussi** (§10.2).
 
 ## 10. Faire cohabiter les deux façades sur un noyau commun
 
@@ -333,30 +333,36 @@ plugin-build/
 Aucun nouveau projet Gradle pour la façade. Un seul ajout de structure est nécessaire, et c'est pour
 les **tests** (§10.5).
 
-### 10.2 Ce qui bloque aujourd'hui, et le seul vrai changement structurel
+### 10.2 Le seul vrai changement structurel — _fait_
 
-Le jar du noyau n'est résolvable par personne : aucun satellite n'applique `maven-publish`, et
-`CompilerPluginJar` va chercher les quatre jars dans les ressources du jar Gradle. C'est délibéré et
+Le jar du noyau n'était résolvable par personne : aucun satellite n'appliquait `maven-publish`, et
+`CompilerPluginJar` va chercher les quatre jars dans les ressources du jar Gradle. C'était délibéré et
 documenté — 0.2.0 avait publié le plugin Gradle seul, et les consommateurs échouaient sur
 `compiler-plugin-kotlin-2.4:0.2.0` introuvable.
 
-Il ne s'agit pas de revenir sur cette décision mais de **rendre les deux vraies en même temps** : le
-bug de 0.2.0 était « le plugin Gradle *référence* un artefact que personne ne publie ». L'embarquement
-a supprimé la référence ; publier ajoute l'artefact **sans réintroduire la référence**. Les deux sont
-indépendants, à une condition à écrire noir sur blanc : *le plugin Gradle continue d'extraire sa copie
-embarquée et ne résout jamais une coordonnée*. `embeddedCompilerPlugins` garde ses
-`project(":compiler-plugin-kotlin-$variant")`, chaque satellite gagne `maven-publish` avec
-l'`artifactId` qu'il porte déjà (`base.archivesName`).
+Il ne s'agissait pas de revenir sur cette décision mais de **rendre les deux vraies en même temps** :
+le bug de 0.2.0 était « le plugin Gradle *référence* un artefact que personne ne publie ».
+L'embarquement a supprimé la référence ; publier ajoute l'artefact **sans réintroduire la référence**.
+Les deux sont indépendants, à une condition désormais écrite noir sur blanc dans `CLAUDE.md` : *le
+plugin Gradle continue d'extraire sa copie embarquée et ne résout jamais une coordonnée*.
+`embeddedCompilerPlugins` garde ses `project(":compiler-plugin-kotlin-$variant")` ; l'interdit porte
+sur la *dépendance* du plugin Gradle à une variante publiée, pas sur sa publication.
 
-La règle de `CLAUDE.md` doit être réécrite en conséquence, sinon quelqu'un la « corrigera » dans un
-sens ou dans l'autre : l'interdit porte sur la *dépendance* du plugin Gradle à une variante publiée,
-pas sur sa publication.
+Ce qui a été mis en place : chaque satellite applique `com.vanniktech.maven.publish` et déclare ses
+`coordinates(...)` avec l'`artifactId` qu'il portait déjà (`base.archivesName`), le POM vient des
+propriétés `POM_*` de `plugin-build/gradle.properties`, et `signAllPublications()` est conditionnée à
+la présence d'une clé de signature — sans quoi un `publishToMavenLocal` exigerait GPG, alors que c'est
+précisément par là qu'on essaie le chemin Toolchain en local. Le workflow de release pousse sur
+Central **après** `publishPlugins` : aucun des deux dépôts n'accepte deux fois la même version, et une
+version Central grillée coûterait une release.
 
 **Le coût réel est là** : `:plugin` se publie via le Plugin Portal (`pluginPublish`), d'où une
 coordonnée `dependency:` ne se résout pas — ce dépôt est généralement déclaré pour les plugins
-seulement. Les variantes ont donc besoin de Maven Central ou d'un dépôt ordinaire : un **second canal
-de publication** que le dépôt n'a pas, avec signature PGP, identifiants Central, une étape de plus en
-CI, et cinq artefacts par release au lieu d'un.
+seulement. Les variantes passent donc par Maven Central : un **second canal de publication**, avec
+signature PGP, identifiants Central (`ORG_GRADLE_PROJECT_mavenCentral*` et
+`ORG_GRADLE_PROJECT_signingInMemoryKey*` en secrets GitHub), une étape de plus en CI, et cinq
+artefacts par release au lieu d'un. Le dépôt créé par `publishToMavenCentral` reste à publier à la
+main depuis le Central Portal ; `publishAndReleaseToMavenCentral` supprimerait ce garde-fou.
 
 ### 10.3 Sans les points A et B, la façade Toolchain ne sert à rien — _les deux sont faits_
 
@@ -411,10 +417,11 @@ C'est la différence entre « on supporte le Toolchain » et « on croit que ça
    aussi : trois tâches en moins, plus aucun chemin absolu sérialisé.
 2. Garde-fou de version dans le noyau. Utile au chemin Gradle aussi.
 3. Test de concordance des constantes.
-4. `maven-publish` sur les quatre satellites, embarquement inchangé, et mise en place de Central.
-   **C'est le seul point qui bloque encore un utilisateur du toolchain.**
+4. ~~`maven-publish` sur les quatre satellites, embarquement inchangé, et mise en place de
+   Central~~ — **fait** (§10.2). Il reste à poser les quatre secrets GitHub et à publier le dépôt
+   depuis le Central Portal à la première release.
 5. README et docs : table des coordonnées par version de Kotlin. (README : section « With the Kotlin
-   Toolchain » écrite, avec son avertissement sur le point 4.)
+   Toolchain » écrite, l'avertissement sur le point 4 retiré.)
 6. Le lot `toolchainTest` — le vrai CLI `kotlin` sur un projet fixture. `KotlinToolchainStyleIntegrationTest`
    couvre déjà ce que le compilateur fait seul ; ce lot couvrirait ce que le toolchain fait autour.
 7. Annoncer le support — pas avant 6.

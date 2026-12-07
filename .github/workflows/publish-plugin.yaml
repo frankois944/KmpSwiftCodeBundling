@@ -22,3 +22,19 @@ jobs:
       - name: Publish on Plugin Portal
         run: ./gradlew --project-dir plugin-build setupPluginUploadFromEnvironment publishPlugins
         if: success()
+      # The per-Kotlin-version compiler plugin jars, for the build tools that take a compiler plugin
+      # by Maven coordinates instead of applying a Gradle plugin (the Kotlin Toolchain). A Gradle
+      # consumer needs none of this: the Gradle plugin carries the same jars inside its own.
+      #
+      # After the Plugin Portal on purpose. Both repositories refuse a version twice, so a failure
+      # here can be retried on the same tag, while publishing Central first and failing on the
+      # Portal would burn the version. The upload creates a deployment that still has to be released
+      # from the Central Portal by hand - swap in `publishAndReleaseToMavenCentral` to skip that.
+      - name: Publish the compiler plugins on Maven Central
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+        run: ./gradlew --project-dir plugin-build publishToMavenCentral
+        if: success()

@@ -277,13 +277,24 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
   `build/swift-code-bundling/compiler-plugin/`, from where it goes into every link task's
   `compilerPluginClasspath`. The task is registered in `configure()`, never from a link task's
   configuration action, and hashes the resource so a rebuilt plugin at the same version refreshes it.
-- **Why embedded and not published:** 0.2.0 published only the Gradle plugin (`publishPlugins`
-  touches `:plugin` alone), so every consumer failed with `Could not find
-  …:compiler-plugin-kotlin-2.4:0.2.0`. The tests never saw it, because they all resolved the variants
-  from `mavenLocal` or the included build. Publishing them to the Plugin Portal would not help either
-  (that repository is usually declared for plugins only). With the jars inside the plugin a consumer
-  resolves one artifact, and the two halves cannot drift apart. The compiler-plugin projects no
-  longer apply `maven-publish`; do not add it back.
+- **Why embedded:** 0.2.0 published only the Gradle plugin (`publishPlugins` touches `:plugin`
+  alone) while the plugin *resolved* the variant as a dependency, so every consumer failed with
+  `Could not find …:compiler-plugin-kotlin-2.4:0.2.0`. The tests never saw it, because they all
+  resolved the variants from `mavenLocal` or the included build. Publishing them to the Plugin Portal
+  would not have helped either (that repository is usually declared for plugins only). With the jars
+  inside the plugin a consumer resolves one artifact, and the two halves cannot drift apart. The
+  invariant is **the Gradle plugin never resolves a compiler-plugin jar from a repository** — not
+  that the jars go unpublished.
+- **Also published, since 0.3.0:** the four jars go to Maven Central as
+  `io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-<variant>`, because a build tool
+  that is not Gradle takes a compiler plugin by coordinates and nothing else (the Kotlin Toolchain's
+  `dependency:`). Each `:compiler-plugin-kotlin-*` project applies `com.vanniktech.maven.publish`
+  with its own `coordinates(...)`; the POM comes from the `POM_*` properties in
+  `plugin-build/gradle.properties`, and `signAllPublications()` is conditional on a signing key being
+  present so `publishToMavenLocal` works without GPG — which is how the Toolchain path is tried
+  locally. The release workflow uploads them **after** `publishPlugins`: neither repository accepts a
+  version twice, and a burnt Central version would cost a release. Keep `embedCompilerPlugins` as it
+  is; the jars have to be in both places.
 - Do not declare an explicit `dependencySubstitution` in the root `settings.gradle.kts`: declaring
   one disables the automatic substitution, and with it the lookup that lets `:example` apply the
   Gradle plugin by id.

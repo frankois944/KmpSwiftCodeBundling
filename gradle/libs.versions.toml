@@ -14,6 +14,9 @@ skie = "0.10.14"
 # the `kotlin` version above.
 compose = "1.12.0"
 pluginPublish = "1.3.1"
+# Publishes the per-Kotlin-version compiler plugin jars to Maven Central, where a build tool
+# other than Gradle can resolve them by coordinates. Needs Gradle 9 and JDK 17.
+mavenPublish = "0.37.0"
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin"}
@@ -21,6 +24,7 @@ detekt = { id = "dev.detekt", version.ref = "detekt"}
 kotlin = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin"}
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle"}
 pluginPublish = { id = "com.gradle.plugin-publish", version.ref = "pluginPublish"}
+mavenPublish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish"}
 
 [libraries]
 junit = "junit:junit:4.13.2"

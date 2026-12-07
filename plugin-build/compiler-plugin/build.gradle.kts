@@ -5,14 +5,15 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     kotlin("jvm")
+    alias(libs.plugins.mavenPublish)
 }
 
 /**
  * The compiler plugin is loaded inside the Kotlin/Native compiler and uses its internal API, so a
  * jar built against one Kotlin version will not run inside another. The same sources are therefore
  * compiled once per supported Kotlin version, and every build is embedded in the Gradle plugin's jar,
- * which extracts the one matching the Kotlin version of the consuming build. None of them is
- * published on its own.
+ * which extracts the one matching the Kotlin version of the consuming build. Each one is also
+ * published to Maven Central on its own, for the build tools that cannot read a Gradle plugin.
  *
  * This project - `:compiler-plugin-kotlin-2.5`, whose directory is deliberately named after no
  * Kotlin version - owns the sources, the tests and the linter configuration, and builds the newest
@@ -43,6 +44,20 @@ sourceSets.named("main") {
 }
 
 base.archivesName.set(artifactName)
+
+// The Kotlin Toolchain - and any build tool that is not Gradle - asks for a compiler plugin by
+// Maven coordinates, so this jar has to exist in a repository of its own. `:plugin` goes on
+// embedding it in its own jar and resolves nothing from a repository: that, and never the
+// publishing, was what broke 0.2.0.
+mavenPublishing {
+    coordinates(project.group.toString(), artifactName, project.version.toString())
+    publishToMavenCentral()
+    // The signing key only exists in the release workflow; `publishToMavenLocal` has to work
+    // without it, which is how the Kotlin Toolchain path is tried out locally.
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) {
+        signAllPublications()
+    }
+}
 
 dependencies {
     // Both are provided by the Kotlin/Native compiler at run time; nothing may be bundled.

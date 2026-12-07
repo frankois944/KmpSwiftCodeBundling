@@ -56,12 +56,6 @@ src/
 
 ### With the Kotlin Toolchain
 
-> **One piece is still missing: the compiler artifacts are not published to a Maven repository the
-> Toolchain can resolve yet**, so the `dependency:` below does not download. Everything else works
-> and is tested - the whole pipeline runs inside the compiler, with no build-tool support beyond
-> `-Xplugin=`. The remaining work is in
-> [docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
-
 The [Kotlin Toolchain](https://kotlin-toolchain.org) runs no Gradle plugin, but it does load a Kotlin
 compiler plugin by Maven coordinates — and the compiler plugin *is* the engine of this feature, so
 there is nothing else to install. In `module.yaml`:
@@ -76,6 +70,11 @@ settings:
           swiftVersion: "5"
           swiftLibraryEvolution: "true"
 ```
+
+The compiler plugin jars live on Maven Central, from 0.3.0 on; the whole pipeline runs inside the
+compiler, so there is no build-tool support to add beyond `-Xplugin=`, which the Toolchain does for
+you. What the Toolchain cannot do yet is documented in
+[docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
 
 Pick the artifact that matches the Kotlin version you build with — `compiler-plugin-kotlin-2.5` for
 Kotlin 2.5.x, and so on down the table under [Kotlin versions](#kotlin-versions). Gradle picks it for

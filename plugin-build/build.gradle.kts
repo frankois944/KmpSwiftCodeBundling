@@ -3,6 +3,7 @@ import dev.detekt.gradle.Detekt
 plugins {
     alias(libs.plugins.kotlin) apply false
     alias(libs.plugins.pluginPublish) apply false
+    alias(libs.plugins.mavenPublish) apply false
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
 }
