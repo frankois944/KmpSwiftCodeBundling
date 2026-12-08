@@ -43,6 +43,7 @@ Tests come in three layers, all under `plugin-build/plugin`:
 | `test` | Unit tests and TestKit functional tests of the Gradle plugin | any host |
 | `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, the compiler plugin alone with no Gradle plugin, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
 | `kotlinVersionTest` | Links with every supported Kotlin version | macOS, downloads one Kotlin/Native toolchain per version, CI runs it on `main` only |
+| `toolchainTest` | The real Kotlin Toolchain CLI over a fixture project: the published compiler plugin resolved by coordinates from `mavenLocal`, the Swift into the klib and into the framework | macOS with Xcode, downloads the CLI distribution and a JRE, CI runs it on `main` only |
 
 The compiler plugin's own tests compile against one variant (the newest); the tested code is
 identical in all of them. The logic they cover is deliberately extracted into `BundledSwiftSources`,
@@ -55,6 +56,30 @@ applies no plugin of ours, passes the compiler plugin jar to the Kotlin/Native c
 `-Xplugin=` and checks the Swift reaches the klib and then the framework. Note *where* it passes it:
 the Kotlin Gradle Plugin hands a compilation's free compiler arguments to its link task too, so
 setting them on the link task as well would pass every option twice and fail the link.
+
+`toolchainTest` is the only lot that drives a build tool other than Gradle. It resolves
+`org.jetbrains.kotlin:kotlin-cli:<version>:dist@tgz` from JetBrains' own repository (declared in
+`plugin-build/settings.gradle.kts` behind an `exclusiveContent` filter, so nothing else is ever
+looked up there), unpacks it with `tar` - `tarTree` on a few hundred megabytes of jars costs minutes
+- and runs `/bin/sh <dist>/bin/launcher.sh`, which is how the official `kotlin` wrapper runs it too.
+`ToolchainProject` writes the wrapper the CLI insists on finding in `KOTLIN_CLI_WRAPPER_PATH`,
+pins `settings.kotlin.version` in the fixtures so the Kotlin version - and with it the compiler
+plugin artifact - never depends on the toolchain's own default, and looks the outputs up by name,
+the task output layout being the toolchain's business. Only one variant is published to `mavenLocal`
+for it: the one matching the pinned Kotlin version.
+
+Three facts about the toolchain the fixtures depend on, all read from its sources:
+
+- A `kmp/lib` is the module that carries Swift; the only framework the toolchain links is
+  `KotlinModules.framework`, built **for an `ios/app` module** out of that module and its
+  dependencies. So the end-to-end fixture needs two modules, and the test runs the framework task
+  alone (`kotlin task :app:framework…`) - everything after it is Xcode compiling the app.
+- The compiler plugin has to be declared in **every** module it should act on: in the `kmp/lib` for
+  the klib, in the `ios/app` for the link. There is no project-wide application.
+- `NativeCompileKlibTask` **skips a compilation that has no `.kt` file**, and the toolchain passes
+  sources as individual files. That is what keeps an `ios/app`'s mandatory `src/main.swift` out of
+  the bundle - and the trap: a Kotlin file in that module's `src` would make the entry point
+  collected and compiled into the framework. The test asserts the symbol is *absent*.
 
 `kotlinVersionTest` is the only one that resolves the plugins from a repository instead of the
 classpath TestKit injects — the only way to vary the Kotlin version, and the same path a consumer

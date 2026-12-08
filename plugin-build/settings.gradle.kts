@@ -9,6 +9,17 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // The Kotlin Toolchain CLI distribution is published nowhere else. The content filter keeps
+        // every other lookup off this server - and keeps this one off Maven Central.
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "kotlinToolchain"
+                    setUrl("https://packages.jetbrains.team/maven/p/amper/amper")
+                }
+            }
+            filter { includeModule("org.jetbrains.kotlin", "kotlin-cli") }
+        }
     }
 
     versionCatalogs {

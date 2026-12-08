@@ -399,15 +399,27 @@ SKIE — tous des concepts du modèle Gradle. Et plus fondamentalement, le Toolc
 framework ou XCFramework (§6) : le seul scénario servi est « du Swift dans un `kmp/lib` qui atterrit
 dans le framework `KotlinModules` de l'`ios/app` ».
 
-### 10.5 Les tests, la partie réellement coûteuse
+### 10.5 Les tests — _fait_
 
-Le chemin Toolchain est hors de portée de TestKit. Le dépôt a déjà le précédent qu'il faut :
-`kotlinVersionTest` publie dans `mavenLocal` et résout le plugin « comme un vrai consommateur ». Un
-`toolchainTest` ferait de même — `publishToMavenLocal` (variantes incluses), écriture d'un projet
-fixture (`project.yaml`, un module `kmp/lib`, un module `ios/app` avec son `module.xcodeproj`),
-téléchargement du CLI `kotlin`, `kotlin build`, puis les assertions habituelles sur le framework
-produit. Coût : macOS et Xcode comme `integrationTest`, plus un téléchargement de CLI et un projet
-Xcode de fixture — l'`ios/app` en exige un, que le Toolchain sait générer au premier build.
+Le chemin Toolchain est hors de portée de TestKit. Le dépôt avait déjà le précédent qu'il fallait :
+`kotlinVersionTest` publie dans `mavenLocal` et résout le plugin « comme un vrai consommateur ». Le
+lot `toolchainTest` fait de même avec le vrai CLI : la variante qui correspond au Kotlin épinglé est
+publiée dans `mavenLocal`, le CLI est résolu comme un artefact ordinaire
+(`org.jetbrains.kotlin:kotlin-cli:<version>:dist@tgz`, dépôt JetBrains filtré par `exclusiveContent`),
+et `ToolchainProject` écrit le projet fixture puis lance `/bin/sh <dist>/bin/launcher.sh` — ce que
+fait aussi le wrapper officiel.
+
+Trois exigences du CLI, trouvées à l'exécution : il veut connaître le script wrapper dont il est
+parti (`KOTLIN_CLI_WRAPPER_PATH`), et ce wrapper doit déclarer `kotlin_cli_version` **et**
+`kotlin_cli_sha256`, qu'il relit lui-même. La distribution n'en contient aucun, donc le harnais en
+écrit un.
+
+Deux tests : le Swift d'un `kmp/lib` dans son klib, puis ce même Swift dans le
+`KotlinModules.framework` de l'`ios/app` qui dépend de la lib — symbole, `.swiftmodule`, entrée
+`module KotlinModules.Swift` — plus l'assertion inverse, que le `main.swift` de l'app n'y est pas. Le
+test ne lance que la tâche framework (`kotlin task :app:framework…`) : tout ce qui suit est Xcode
+compilant l'app, et le travail du plugin s'arrête au framework. Pas de `module.xcodeproj` nécessaire,
+donc, contrairement à ce que cette étude supposait.
 
 C'est la différence entre « on supporte le Toolchain » et « on croit que ça marche ».
 
@@ -422,8 +434,9 @@ C'est la différence entre « on supporte le Toolchain » et « on croit que ça
    depuis le Central Portal à la première release.
 5. README et docs : table des coordonnées par version de Kotlin. (README : section « With the Kotlin
    Toolchain » écrite, l'avertissement sur le point 4 retiré.)
-6. Le lot `toolchainTest` — le vrai CLI `kotlin` sur un projet fixture. `KotlinToolchainStyleIntegrationTest`
-   couvre déjà ce que le compilateur fait seul ; ce lot couvrirait ce que le toolchain fait autour.
+6. ~~Le lot `toolchainTest` — le vrai CLI `kotlin` sur un projet fixture~~ — **fait** (§10.5).
+   `KotlinToolchainStyleIntegrationTest` couvre ce que le compilateur fait seul ; ce lot couvre ce que
+   le toolchain fait autour. macOS, Xcode, et un téléchargement de distribution : CI sur `main` seul.
 7. Annoncer le support — pas avant 6.
 
 Ce qui empire, dit franchement : cinq artefacts et deux canaux de publication par release, une

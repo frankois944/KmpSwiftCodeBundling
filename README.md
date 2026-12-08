@@ -87,8 +87,18 @@ every target, `src@ios/` for the iOS ones. There is no `swift` directory to decl
 plugin looks for `*.swift` in the source directories it is compiling, writes them into the klib
 itself, and reads them back out of every klib at link time.
 
-One consequence worth knowing: a directory holding Swift but no Kotlin is never passed to the
-compiler, so it is invisible to the plugin. One `.kt` file in it is enough.
+Two consequences worth knowing, both of them the same rule seen from two sides:
+
+- **A directory holding Swift but no Kotlin is invisible to the plugin** — the compiler is handed
+  source *files*, and a module with no Kotlin at all is not compiled. One `.kt` file in the directory
+  is enough.
+- **Declare the plugin in every module it should act on**: in each `kmp/lib` that carries Swift, so
+  it travels in that module's klib, and in the `ios/app`, where the framework is linked. The
+  toolchain has no project-wide way to apply a compiler plugin.
+
+And the trap that follows: an `ios/app` module must hold its entry point in `src/main.swift`, which
+is Xcode's to compile. It is left alone only because that module has no Kotlin — put a `.kt` file
+beside it and the entry point gets bundled into the framework as well.
 
 ## Writing the Swift
 

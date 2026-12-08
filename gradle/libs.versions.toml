@@ -14,6 +14,9 @@ skie = "0.10.14"
 # the `kotlin` version above.
 compose = "1.12.0"
 pluginPublish = "1.3.1"
+# The Kotlin Toolchain (ex-Amper) CLI, driven by `:plugin:toolchainTest`. Its own default Kotlin
+# version does not matter: the fixtures pin `kotlin` above, which picks the compiler plugin jar.
+kotlinToolchain = "0.14.1"
 # Publishes the per-Kotlin-version compiler plugin jars to Maven Central, where a build tool
 # other than Gradle can resolve them by coordinates. Needs Gradle 9 and JDK 17.
 mavenPublish = "0.37.0"

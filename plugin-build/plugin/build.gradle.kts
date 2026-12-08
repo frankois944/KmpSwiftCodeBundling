@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 import java.time.Duration
 
 plugins {
@@ -99,9 +100,10 @@ val kotlinVersionTest =
 
 // The compiler plugin is built once per supported Kotlin version, and every build ships inside this
 // plugin's jar: the plugin extracts the one matching the consumer's Kotlin at run time
-// (`CompilerPluginJar`). Nothing but the Gradle plugin is published, so a consumer resolves nothing
-// else and needs no extra repository - version 0.2.0 published the Gradle plugin alone and could
-// not find its compiler plugin anywhere.
+// (`CompilerPluginJar`). A Gradle consumer therefore resolves one artifact and needs no extra
+// repository - version 0.2.0 published the Gradle plugin alone and could not find its compiler
+// plugin anywhere. The jars are published to Maven Central as well, for the build tools that take a
+// compiler plugin by coordinates, but this plugin never resolves them from there.
 //
 // Written into a generated resource directory rather than through a `processResources` hook, which
 // IntelliJ cannot model and warns about on every Gradle sync.
@@ -154,6 +156,112 @@ val embedCompilerPlugins =
             check(embedded == expected) { "Expected to embed $expected, embedded $embedded." }
         }
     }
+
+// ---- The Kotlin Toolchain ---------------------------------------------------------------------
+//
+// The toolchain (ex-Amper) runs no Gradle plugin: it takes a Kotlin compiler plugin by Maven
+// coordinates. These tests drive its real `kotlin` CLI over a fixture project, which is the only way
+// to cover the half of the path that is not ours - resolving the published artifact, passing it to
+// the klib compilations and to the framework link, and handing it options as static strings.
+val toolchainTestSourceSet: SourceSet = sourceSets.create("toolchainTest")
+
+configurations.named("toolchainTestImplementation") {
+    extendsFrom(configurations.getByName("testImplementation"))
+}
+
+// The CLI is a self-contained distribution, not a library: resolved as a plain artifact so the
+// version is pinned in the catalog and Gradle caches the download like any other dependency.
+val kotlinToolchainCli: Configuration =
+    configurations.create("kotlinToolchainCli") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
+
+dependencies {
+    kotlinToolchainCli("org.jetbrains.kotlin:kotlin-cli:${libs.versions.kotlinToolchain.get()}:dist@tgz")
+}
+
+val kotlinToolchainCliDirectory: Provider<Directory> = layout.buildDirectory.dir("kotlin-toolchain/cli")
+
+val extractKotlinToolchainCli =
+    tasks.register("extractKotlinToolchainCli") {
+        description = "Unpacks the Kotlin Toolchain CLI distribution that `toolchainTest` drives."
+
+        val archive: FileCollection = kotlinToolchainCli
+        val target = kotlinToolchainCliDirectory
+        inputs.files(archive)
+        outputs.dir(target)
+
+        doLast {
+            val directory = target.get().asFile
+            directory.deleteRecursively()
+            directory.mkdirs()
+            // `tar`, not `tarTree`: the distribution is a few hundred megabytes of jars, and
+            // unpacking it through Gradle's file API costs minutes for nothing.
+            val exitCode =
+                ProcessBuilder("tar", "-xzf", archive.singleFile.absolutePath, "-C", directory.path)
+                    .inheritIO()
+                    .start()
+                    .waitFor()
+            check(exitCode == 0) { "unpacking the Kotlin Toolchain CLI failed with $exitCode" }
+        }
+    }
+
+fun sha256(file: File): String =
+    MessageDigest
+        .getInstance("SHA-256")
+        .digest(file.readBytes())
+        .joinToString("") { byte: Byte -> "%02x".format(byte) }
+
+// The variant the fixtures ask for, from the Kotlin version they pin - the same arithmetic the test
+// does, and the only variant that has to be in `mavenLocal` for them to resolve it.
+val toolchainTestVariant =
+    libs.versions.kotlin
+        .get()
+        .split(".")
+        .take(2)
+        .joinToString(".")
+
+tasks.register<Test>("toolchainTest") {
+    description = "Builds a Kotlin Toolchain project with the real `kotlin` CLI. Requires macOS with Xcode."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+
+    check(compilerPluginVariants.any { (variant, _) -> variant == toolchainTestVariant }) {
+        "no compiler plugin is built for Kotlin $toolchainTestVariant, which the toolchain fixtures pin"
+    }
+
+    testClassesDirs = toolchainTestSourceSet.output.classesDirs
+    classpath = toolchainTestSourceSet.runtimeClasspath
+    shouldRunAfter(tasks.test)
+
+    // Only the compiler plugin: the toolchain never sees the Gradle plugin, and resolving the jar
+    // from a repository is precisely what is under test.
+    dependsOn(":compiler-plugin-kotlin-$toolchainTestVariant:publishToMavenLocal")
+    dependsOn(extractKotlinToolchainCli)
+
+    systemProperty("pluginVersion", project.version.toString())
+    systemProperty("kotlinVersion", libs.versions.kotlin.get())
+    systemProperty("kotlinToolchainVersion", libs.versions.kotlinToolchain.get())
+    // Lazily, so no build that merely configures this task resolves the distribution: it is a few
+    // hundred megabytes, and only this task needs it.
+    val distribution: FileCollection = kotlinToolchainCli
+    val directory = kotlinToolchainCliDirectory
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf(
+                "-DkotlinToolchainCli=${directory.get().asFile.absolutePath}",
+                // The CLI parses the wrapper script it was started from and refuses to run unless it
+                // declares both the version and the checksum of the distribution.
+                "-DkotlinToolchainSha256=${sha256(distribution.singleFile)}",
+            )
+        },
+    )
+
+    // The first run downloads a JRE for the CLI and a Kotlin/Native toolchain, then links a
+    // framework and compiles Swift.
+    timeout.set(Duration.ofMinutes(90))
+}
 
 sourceSets.named("main") {
     // `files(...).builtBy(...)` and not `map`/`flatMap` on the task provider: mapping to a provider

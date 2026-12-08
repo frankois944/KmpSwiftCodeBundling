@@ -41,6 +41,11 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: ./gradlew -p plugin-build kotlinVersionTest
 
+      - name: Build a Kotlin Toolchain project with the real CLI
+        # Downloads the Kotlin Toolchain distribution and a JRE for it, so this only runs on main.
+        if: github.ref == 'refs/heads/main'
+        run: ./gradlew -p plugin-build toolchainTest
+
       - name: Link the example framework
         run: ./gradlew :example:linkDebugFrameworkIosSimulatorArm64
       - name: Verify the Swift module was bundled into the framework
