@@ -1,4 +1,6 @@
 import dev.detekt.gradle.Detekt
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
     alias(libs.plugins.kotlin) apply false
@@ -42,6 +44,23 @@ allprojects {
         // detekt 2.0 rejects the 1.x config format: run `./gradlew detektGenerateConfig`
         // to recreate config/detekt/detekt.yml. Until then detekt falls back to its defaults.
         config.setFrom(rootProject.files("../config/detekt/detekt.yml").filter { it.exists() })
+    }
+
+    // Gradle's default `SHORT` exception format prints an exception's name and the line it was
+    // thrown at, and drops its message - which is where every one of these tests keeps its cause. A
+    // TestKit test fails with an `UnexpectedBuildFailure` whose message holds the entire output of
+    // the build it ran, `forwardOutput()` included: that output reaches the test JVM's stdout, which
+    // Gradle captures rather than prints, so the message is the only copy on the console. A
+    // `kotlinVersionTest` failure on CI left nothing behind but `UnexpectedBuildFailure at
+    // KotlinVersionIntegrationTest.kt:63`, the cause having lived in the HTML report that died with
+    // the runner.
+    tasks.withType<Test>().configureEach {
+        testLogging {
+            events(TestLogEvent.FAILED)
+            exceptionFormat = TestExceptionFormat.FULL
+            showCauses = true
+            showStackTraces = true
+        }
     }
 }
 

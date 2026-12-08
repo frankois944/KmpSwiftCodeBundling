@@ -27,6 +27,21 @@ jobs:
       - name: Check the plugin and the compiler plugins
         run: ./gradlew -p plugin-build check validatePlugins --continue
 
+      # A failing test writes its cause into its report and nothing else: a TestKit failure's build
+      # output only reaches the console through `exceptionFormat = FULL`, and a report left on the
+      # runner is gone the moment the job ends. Keep them whatever failed, including a step that is
+      # not a test task - the lot above it may still hold the explanation.
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: test-reports-${{ github.job }}
+          path: |
+            plugin-build/*/build/reports/tests/
+            plugin-build/*/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   example:
     name: Bundle Swift code into the example framework
     runs-on: macos-latest
@@ -122,3 +137,18 @@ jobs:
           MODULES=example/build/ExampleKitXCFrameworkTemp/fatframework/debug/iosSimulator/ExampleKit.framework/Modules/ExampleKit.swiftmodule
           test -f "$MODULES/arm64-apple-ios-simulator.swiftmodule"
           test -f "$MODULES/x86_64-apple-ios-simulator.swiftmodule"
+
+      # A failing test writes its cause into its report and nothing else: a TestKit failure's build
+      # output only reaches the console through `exceptionFormat = FULL`, and a report left on the
+      # runner is gone the moment the job ends. Keep them whatever failed, including a step that is
+      # not a test task - the lot above it may still hold the explanation.
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: test-reports-${{ github.job }}
+          path: |
+            plugin-build/*/build/reports/tests/
+            plugin-build/*/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

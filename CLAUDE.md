@@ -149,6 +149,15 @@ Two workflows, and what each can check depends on its runner:
   so they run on `main` - and `toolchainTest` also on a pull request that touches what it covers
   (`example-toolchain/`, the compiler plugin, its own harness, the catalog), decided from a
   `git diff` against the base commit, which is why that job checks out the full history.
+  Both jobs end with a `Keep the test reports` step behind `if: failure()`, because a failing test
+  keeps its cause in two places that a runner takes with it: the HTML report, and - for a TestKit
+  test - the message of the `UnexpectedBuildFailure`, which holds the whole output of the build it
+  ran, `forwardOutput()` going to a stdout Gradle captures rather than prints. The message reaches
+  the console only because `allprojects` in `plugin-build/build.gradle.kts` sets every `Test` task's
+  `exceptionFormat` to `FULL`; Gradle's default prints the exception's name and line and drops it. A
+  `kotlinVersionTest` failure on `main` once left behind nothing but
+  `UnexpectedBuildFailure at KotlinVersionIntegrationTest.kt:63` - the run before and the run after
+  were green, and the cause is still unknown.
 - `publish-plugin.yaml` — on a tag: `preMerge`, then the Plugin Portal, then Maven Central, in that
   order on purpose. It runs on Linux, so it refuses a tag that is not an ancestor of `main`: the
   macOS lanes gate `main` only, and neither repository gives a version back. It also has a
