@@ -151,7 +151,11 @@ Two workflows, and what each can check depends on its runner:
   `git diff` against the base commit, which is why that job checks out the full history.
 - `publish-plugin.yaml` — on a tag: `preMerge`, then the Plugin Portal, then Maven Central, in that
   order on purpose. It runs on Linux, so it refuses a tag that is not an ancestor of `main`: the
-  macOS lanes gate `main` only, and neither repository gives a version back.
+  macOS lanes gate `main` only, and neither repository gives a version back. It also has a
+  `workflow_dispatch` taking a tag, which runs the Central half **alone**. That exists because
+  re-running the tag's own job cannot: `publishPlugins` refuses a version the Portal already holds,
+  and the Central step sits behind `if: success()`. Central, unlike the Portal, gives a version back
+  when a deployment fails validation, so the retry is always worth having.
 
 `preMerge` in the root `build.gradle.kts` names the four `:compiler-plugin-kotlin-*:check` tasks
 explicitly - `:plugin:check` builds those jars, since it embeds them, but runs none of the compiler
