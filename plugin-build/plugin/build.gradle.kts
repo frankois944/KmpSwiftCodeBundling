@@ -199,7 +199,14 @@ val kotlinToolchainCli: Configuration =
     }
 
 dependencies {
-    kotlinToolchainCli("org.jetbrains.kotlin:kotlin-cli:${libs.versions.kotlinToolchain.get()}:dist@tgz")
+    // The string form of this is `org.jetbrains.kotlin:kotlin-cli:<version>:dist@tgz`; it goes
+    // through the catalog so that the version sits with the others and can be bumped like them.
+    kotlinToolchainCli(
+        variantOf(libs.kotlin.cli) {
+            classifier("dist")
+            artifactType("tgz")
+        },
+    )
 }
 
 val kotlinToolchainCliDirectory: Provider<Directory> = layout.buildDirectory.dir("kotlin-toolchain/cli")

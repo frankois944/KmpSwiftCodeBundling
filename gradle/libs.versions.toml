@@ -36,3 +36,8 @@ junit = "junit:junit:4.13.2"
 kotlin-gradle-plugin-min = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlinCompiler22" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-native-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-native-compiler-embeddable", version.ref = "kotlin" }
+# The Kotlin Toolchain CLI distribution - a tgz, not a jar: `:plugin:toolchainTest` unpacks it and
+# runs `bin/launcher.sh`. Declared as a library rather than left as a bare version so Renovate's
+# Gradle manager sees a module it can look up; the server it comes from is in
+# `plugin-build/settings.gradle.kts`, behind a content filter.
+kotlin-cli = { module = "org.jetbrains.kotlin:kotlin-cli", version.ref = "kotlinToolchain" }
