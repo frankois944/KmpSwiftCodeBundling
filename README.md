@@ -30,7 +30,7 @@ Greeter.greet("François")            // your Swift
 
 ### With Gradle
 
-**1.** Apply the plugin next to `kotlin("multiplatform")`:
+Apply the plugin next to `kotlin("multiplatform")`:
 
 ```kotlin
 plugins {
@@ -38,21 +38,6 @@ plugins {
     id("io.github.frankois944.kmpSwiftCodeBundling") version "0.3.0"
 }
 ```
-
-**2.** Put Swift files in a `swift` directory beside the `kotlin` one, in the same source set:
-
-```
-src/
-  commonMain/
-    kotlin/Greeting.kt
-    swift/Greeter.swift        ← every Apple target
-  iosMain/
-    kotlin/IosThing.kt
-    swift/DeviceInfo.swift     ← iOS targets only
-```
-
-**3.** Build the way you already do — `linkDebugFrameworkIosArm64`,
-`embedAndSignAppleFrameworkForXcode`, `assembleXCFramework`. The Swift comes along.
 
 ### With the Kotlin Toolchain
 
@@ -72,6 +57,29 @@ artifact for the Kotlin version you build with — the table under [Kotlin versi
 
 [`example-toolchain/`](example-toolchain) is a whole project built this way, Swift beside the Kotlin
 and all.
+
+### Directory structure
+
+With Gradle, Swift goes in a `swift` directory beside the `kotlin` one, in the same source set:
+
+```
+src/
+  commonMain/
+    kotlin/Greeting.kt
+    swift/Greeter.swift        ← every Apple target
+  iosMain/
+    kotlin/IosThing.kt
+    swift/DeviceInfo.swift     ← iOS targets only
+```
+
+Under the Kotlin Toolchain there is no `swift` directory to declare: the Swift sits beside the
+Kotlin, in `src/` and `src@ios/`. A directory holding no `.kt` file is never compiled, so its Swift
+is never found either.
+
+### Build the way you already do
+
+`linkDebugFrameworkIosArm64`, `embedAndSignAppleFrameworkForXcode`, `assembleXCFramework` — or
+`kotlin build` under the Toolchain. The Swift comes along.
 
 ## Writing the Swift
 

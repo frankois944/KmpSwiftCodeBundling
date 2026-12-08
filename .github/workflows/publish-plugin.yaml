@@ -1,4 +1,4 @@
-name: Publish Plugin to Portal
+name: Publish the plugin and the compiler plugins
 
 on:
   push:
@@ -15,8 +15,22 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          # Full history, to tell whether this tag is on main.
+          fetch-depth: 0
+      # This job runs on Linux, so it checks what Linux can: the macOS lanes - real frameworks, every
+      # supported Kotlin version, the Kotlin Toolchain CLI - gate main. A tag cut anywhere else would
+      # publish what they never saw, and neither the Plugin Portal nor Maven Central gives a version
+      # back.
+      - name: Refuse a tag that is not on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor HEAD FETCH_HEAD ||
+            { echo "::error::$(git rev-parse HEAD) is not on main; release from main"; exit 1; }
       - name: Cache Gradle Caches
         uses: gradle/actions/setup-gradle@v4
+      # `preMerge` now also runs the compiler plugin's own checks, once per Kotlin version: those
+      # four jars are published below, as artifacts of their own.
       - name: Run Gradle tasks
         run: ./gradlew preMerge --continue
       - name: Publish on Plugin Portal

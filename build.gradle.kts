@@ -66,6 +66,13 @@ tasks.register("preMerge") {
     dependsOn(":example:check")
     dependsOn(gradle.includedBuild("plugin-build").task(":plugin:check"))
     dependsOn(gradle.includedBuild("plugin-build").task(":plugin:validatePlugins"))
+    // The compiler plugin, once per Kotlin version it is built for: `:plugin:check` builds the four
+    // jars - it embeds them - but runs none of the compiler plugin's own tests, which belong to the
+    // newest variant, and those jars are published artifacts in their own right. One entry per
+    // variant, as in `compilerPluginVariants`.
+    listOf("2.2", "2.3", "2.4", "2.5").forEach { variant ->
+        dependsOn(gradle.includedBuild("plugin-build").task(":compiler-plugin-kotlin-$variant:check"))
+    }
 }
 
 tasks.wrapper {

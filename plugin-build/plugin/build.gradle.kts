@@ -56,6 +56,9 @@ val compilerPluginVariants =
 
 val kotlinVersionMatrixTestClass = "*KotlinVersionIntegrationTest"
 
+// What Maven Central requires of a POM, over the coordinates themselves.
+val requiredPomTags = listOf("name", "description", "url", "licenses", "developers", "scm")
+
 // The checked-in Kotlin Toolchain example, at the root of the repository beside `example/`. It is
 // what `toolchainTest` builds rather than a fixture of its own, so the YAML a consumer copies is the
 // YAML that is tested; `test` only reads it, to check the versions it pins are still current.
@@ -333,6 +336,68 @@ tasks.named("check").configure {
         } + tasks.named("detektMain"),
     )
 }
+
+// Where `generatePomFileForMavenPublication` writes, in the project that publishes the variant.
+fun compilerPluginPom(variant: String): File =
+    project(":compiler-plugin-kotlin-$variant")
+        .layout
+        .buildDirectory
+        .file("publications/maven/pom-default.xml")
+        .get()
+        .asFile
+
+// The four jars are Maven artifacts too - a build tool that is not Gradle names one by coordinates,
+// so their POMs are part of the contract. A POM Maven Central refuses would otherwise only come to
+// light at release time, after `publishPlugins` has already taken the version on the Plugin Portal.
+// So the POMs are generated and read on every `check`, with no repository involved.
+//
+// Not the Kotlin Gradle Plugin's own `checkPomFileForMavenPublication`: that one also demands a
+// developer e-mail and organization, which Central does not ask for.
+val verifyCompilerPluginPoms =
+    tasks.register("verifyCompilerPluginPoms") {
+        description = "Checks every published compiler plugin POM carries what Maven Central requires."
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+
+        compilerPluginVariants.forEach { (variant, _) ->
+            dependsOn(":compiler-plugin-kotlin-$variant:generatePomFileForMavenPublication")
+        }
+
+        // Plain values in the action, as everywhere else in this build: the configuration cache does
+        // not have to serialize a project or a task.
+        val poms = compilerPluginVariants.map { (variant, _) -> variant to compilerPluginPom(variant) }
+        val expectedVersion = project.version.toString()
+        val report =
+            layout.buildDirectory
+                .file("reports/compiler-plugin-poms.txt")
+                .get()
+                .asFile
+
+        inputs.files(poms.map { (_, pom) -> pom })
+        outputs.file(report)
+
+        doLast {
+            val checked =
+                poms.map { (variant, pom) ->
+                    val text = pom.readText()
+                    val missing = requiredPomTags.filterNot { tag -> "<$tag>" in text }
+                    check(missing.isEmpty()) {
+                        "the POM of Kotlin $variant is missing ${missing.joinToString()} - see POM_* in gradle.properties"
+                    }
+                    // The artifact id is what a Kotlin Toolchain consumer types by hand, and the
+                    // README names: publishing it under another one breaks both.
+                    check("<artifactId>compiler-plugin-kotlin-$variant</artifactId>" in text) {
+                        "the POM of Kotlin $variant does not publish compiler-plugin-kotlin-$variant"
+                    }
+                    check("<version>$expectedVersion</version>" in text) {
+                        "the POM of Kotlin $variant does not publish version $expectedVersion"
+                    }
+                    "compiler-plugin-kotlin-$variant:$expectedVersion"
+                }
+            report.writeText(checked.joinToString("\n", postfix = "\n"))
+        }
+    }
+
+tasks.named("check").configure { dependsOn(verifyCompilerPluginPoms) }
 
 tasks.register("setupPluginUploadFromEnvironment") {
     doLast {

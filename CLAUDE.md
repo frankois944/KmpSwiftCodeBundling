@@ -136,6 +136,27 @@ grep "module ExampleKit.Swift" "$F/Modules/module.modulemap"
 cat example/build/bin/*/swift-code-bundling/*/logs/swiftc.log   # the swiftc command line
 ```
 
+## CI
+
+Two workflows, and what each can check depends on its runner:
+
+- `pre-merge.yaml` — the `plugin` job, on Linux, runs `-p plugin-build check validatePlugins`, which
+  covers the Gradle plugin, the compiler plugin of every supported Kotlin version, and the POMs the
+  four jars are published with: `verifyCompilerPluginPoms` is hooked into `:plugin:check` and reads
+  the generated POMs, because a POM Maven Central refuses would otherwise only surface at release
+  time, after `publishPlugins` has taken the version on the Portal. The `example` job, on macOS,
+  links the real frameworks. `kotlinVersionTest` and `toolchainTest` each cost a toolchain download,
+  so they run on `main` - and `toolchainTest` also on a pull request that touches what it covers
+  (`example-toolchain/`, the compiler plugin, its own harness, the catalog), decided from a
+  `git diff` against the base commit, which is why that job checks out the full history.
+- `publish-plugin.yaml` — on a tag: `preMerge`, then the Plugin Portal, then Maven Central, in that
+  order on purpose. It runs on Linux, so it refuses a tag that is not an ancestor of `main`: the
+  macOS lanes gate `main` only, and neither repository gives a version back.
+
+`preMerge` in the root `build.gradle.kts` names the four `:compiler-plugin-kotlin-*:check` tasks
+explicitly - `:plugin:check` builds those jars, since it embeds them, but runs none of the compiler
+plugin's own tests.
+
 ## How the feature works
 
 Four steps. The first two exist twice — once in Gradle, once in the compiler — and the last two only
@@ -358,9 +379,10 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
 Adding a Kotlin version means: a catalog entry; pointing the owner project (`compiler-plugin/`) at
 the new compiler and renaming it after the new jar in `plugin-build/settings.gradle.kts`, while the
 previous newest gets a thin project of its own (copy one, adjust its version and compat directories);
-the owner's new name in the root `reformatAll`; an entry in `compilerPluginVariants` in
-`plugin-build/plugin/build.gradle.kts`; `CompilerPluginJar.NEWEST_SUPPORTED_MINOR` (the mapping is
-derived from it); the README table; and a new compat directory only if something was renamed. A
+the owner's new name in the root `reformatAll` and its `check` in the root `preMerge`; an entry in
+`compilerPluginVariants` in `plugin-build/plugin/build.gradle.kts`;
+`CompilerPluginJar.NEWEST_SUPPORTED_MINOR` (the mapping is derived from it); the README table; and a
+new compat directory only if something was renamed. A
 new version needs its own jar even when nothing was renamed: the jars are not binary compatible.
 What changed so far:
 
