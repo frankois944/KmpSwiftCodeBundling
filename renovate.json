@@ -6,9 +6,29 @@
   "packageRules": [
     {
       "description": "The Kotlin Toolchain CLI distribution is published on JetBrains' own Maven server and nowhere else, so looking it up on Maven Central finds no versions at all and `kotlinToolchain` is never bumped. Same server as the content-filtered repository in plugin-build/settings.gradle.kts.",
-      "matchDatasources": ["maven"],
-      "matchPackageNames": ["org.jetbrains.kotlin:kotlin-cli"],
-      "registryUrls": ["https://packages.jetbrains.team/maven/p/amper/amper"]
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchPackageNames": [
+        "org.jetbrains.kotlin:kotlin-cli"
+      ],
+      "registryUrls": [
+        "https://packages.jetbrains.team/maven/p/amper/amper"
+      ]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "example-toolchain/ names the Kotlin version by hand, the Kotlin Toolchain having no version catalog, so a bump of `kotlin` in ours would leave it behind and ToolchainExampleConsistencyTest would fail on the bump's own pull request. The depName is the one the catalog's Kotlin entries resolve to, so both land in one branch. A minor bump still needs what no manager can do: the pinned artifact becomes compiler-plugin-kotlin-<new minor>, which does not exist until this repository builds it - see 'Adding a Kotlin version' in CLAUDE.md.",
+      "managerFilePatterns": [
+        "example-toolchain/**/module.yaml"
+      ],
+      "matchStrings": [
+        "kotlin:\\n\\s+version: (?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "org.jetbrains.kotlin:kotlin-gradle-plugin",
+      "datasourceTemplate": "maven"
     }
   ]
 }

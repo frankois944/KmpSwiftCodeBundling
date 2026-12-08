@@ -157,6 +157,17 @@ Two workflows, and what each can check depends on its runner:
 explicitly - `:plugin:check` builds those jars, since it embeds them, but runs none of the compiler
 plugin's own tests.
 
+`renovate.json` carries two things the Kotlin Toolchain path needs. A `packageRules` entry pointing
+`org.jetbrains.kotlin:kotlin-cli` at JetBrains' own server, without which the catalog's
+`kotlinToolchain` could never be bumped - it is published nowhere else. And a `customManagers` entry
+rewriting `settings.kotlin.version` in `example-toolchain/*/module.yaml`, under the depName the
+catalog's Kotlin entries resolve to, so a Kotlin bump carries the example along in the same pull
+request instead of failing `ToolchainExampleConsistencyTest` on it. That covers a patch bump only: a
+*minor* bump also changes the artifact the example asks for, which no manager can invent - it does
+not exist until this repository builds it (see "Adding a Kotlin version"). Validate a change to that
+file with `npx --yes --package renovate@latest renovate-config-validator renovate.json`; the
+unpinned command resolves an old Renovate that does not know `managerFilePatterns`.
+
 ## How the feature works
 
 Four steps. The first two exist twice — once in Gradle, once in the compiler — and the last two only
