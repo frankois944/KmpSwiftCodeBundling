@@ -42,13 +42,18 @@ jobs:
       #
       # After the Plugin Portal on purpose. Both repositories refuse a version twice, so a failure
       # here can be retried on the same tag, while publishing Central first and failing on the
-      # Portal would burn the version. The upload creates a deployment that still has to be released
-      # from the Central Portal by hand - swap in `publishAndReleaseToMavenCentral` to skip that.
+      # Portal would burn the version.
+      #
+      # `publishAndReleaseToMavenCentral` releases the deployment itself instead of leaving it for a
+      # click. Note what this step can and cannot tell you: it reports success once Central has
+      # *accepted* the upload, while validation - signatures, POM - happens afterwards on their side.
+      # A deployment can therefore fail after a green run, and the one thing that cannot be fixed by
+      # retrying is a public key missing from a keyserver, because every signature is then invalid.
       - name: Publish the compiler plugins on Maven Central
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-        run: ./gradlew --project-dir plugin-build publishToMavenCentral
+        run: ./gradlew --project-dir plugin-build publishAndReleaseToMavenCentral
         if: success()

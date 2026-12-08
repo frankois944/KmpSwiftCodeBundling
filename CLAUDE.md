@@ -389,7 +389,13 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
   `plugin-build/gradle.properties`, and `signAllPublications()` is conditional on a signing key being
   present so `publishToMavenLocal` works without GPG — which is how the Toolchain path is tried
   locally. The release workflow uploads them **after** `publishPlugins`: neither repository accepts a
-  version twice, and a burnt Central version would cost a release. Keep `embedCompilerPlugins` as it
+  version twice, and a burnt Central version would cost a release. It uses
+  `publishAndReleaseToMavenCentral`, so a deployment is released without a click - but the step goes
+  green when Central *accepts* the upload, and validation happens afterwards, on their side. 0.4.0
+  failed there with `Could not find a public key by the key fingerprint`: the signing key's **public**
+  half has to be on a keyserver Central supports (`gpg --keyserver keyserver.ubuntu.com --send-keys`),
+  or every signature in the deployment is invalid. Nothing is burnt when that happens - a failed
+  deployment publishes nothing, so the same version can be uploaded again once the key is there. Keep `embedCompilerPlugins` as it
   is; the jars have to be in both places.
 - Do not declare an explicit `dependencySubstitution` in the root `settings.gradle.kts`: declaring
   one disables the automatic substitution, and with it the lookup that lets `:example` apply the

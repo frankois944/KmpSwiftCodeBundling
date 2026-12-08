@@ -48,7 +48,7 @@ swiftCodeBundling {
     //
     // Extra swiftc arguments, appended last. `-driver-show-incremental` makes the Swift driver
     // explain what it decided to recompile and why, in
-    // build/swift-code-bundling/binaries/<target>/<binary>/work/logs/swiftc.log.
+    // build/bin/<target>/swift-code-bundling/<binary>/logs/swiftc.log.
     //
     // freeSwiftCompilerArgs.set(listOf("-driver-show-incremental"))
 }
