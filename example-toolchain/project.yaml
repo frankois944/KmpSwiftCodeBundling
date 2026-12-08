@@ -1,0 +1,4 @@
+# The project file: without it the `kotlin` CLI sees a stray module instead of a project.
+modules:
+  - ./app
+  - ./shared

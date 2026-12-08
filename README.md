@@ -56,11 +56,6 @@ src/
 
 ### With the Kotlin Toolchain
 
-The [Kotlin Toolchain](https://kotlin-toolchain.org) runs no Gradle plugin, but it loads a Kotlin
-compiler plugin by Maven coordinates — and that compiler plugin *is* the engine of this feature, so
-there is nothing else to install. Declare it in every module that carries Swift, and in the
-`ios/app` module, where the framework is linked:
-
 ```yaml
 settings:
   kotlin:
@@ -84,7 +79,9 @@ invisible. That is also what leaves an `ios/app`'s own `src/main.swift` to Xcode
 comes with it — put a Kotlin file next to that entry point and it would be bundled into the framework
 too.
 
-What the Toolchain cannot do yet is in
+[`example-toolchain/`](example-toolchain) is a whole project built this way, and the plugin has to
+be declared in each of its modules: in every one that carries Swift, and in the `ios/app`, where the
+framework is linked. What the Toolchain cannot do yet is in
 [docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
 
 ## Writing the Swift

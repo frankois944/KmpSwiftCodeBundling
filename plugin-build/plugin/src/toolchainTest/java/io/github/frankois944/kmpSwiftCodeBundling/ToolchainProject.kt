@@ -23,8 +23,8 @@ import java.util.zip.ZipFile
  *   That is what keeps an `ios/app` module's `main.swift` - its mandatory entry point, which Xcode
  *   compiles - out of the bundle.
  * - **There is no framework product.** The only framework the toolchain links is `KotlinModules`,
- *   built for an `ios/app` module out of that module and everything it depends on, which is why the
- *   end-to-end fixture needs two modules.
+ *   built for an `ios/app` module out of that module and everything it depends on - so the shape
+ *   this plugin has to work in needs two modules, which is what `example-toolchain/` is.
  */
 internal class ToolchainProject(
     private val root: File,
@@ -95,50 +95,23 @@ internal class ToolchainProject(
     )
 
     /**
-     * An `ios/app` module depending on [libraries]. The plugin has to be declared here too: the
-     * `settings:` of the module being linked are the ones the framework link sees, and the toolchain
-     * has no project-wide way to apply a compiler plugin.
+     * Copies the checked-in example project in, and points its modules at `mavenLocal` so the jar
+     * this build just published is the one they resolve.
+     *
+     * That one line is the only difference between what runs here and what a consumer copies: the
+     * versions the example pins are the ones this build produces, which
+     * `ToolchainExampleConsistencyTest` checks on every host rather than leaving to this lot.
      */
-    fun iosAppModule(
-        name: String,
-        libraries: List<String>,
-    ) {
-        write(
-            "$name/module.yaml",
-            lines(
-                "product:",
-                "  type: ios/app",
-                // Pinned to the simulator: an `ios/app` otherwise covers every iOS architecture,
-                // which means a framework per architecture and a device build that wants signing.
-                "  platforms: [$IOS_SIMULATOR_PLATFORM]",
-                "",
-                "repositories:",
-                "  - mavenLocal",
-                "",
-                "dependencies:",
-                *libraries.map { "  - ../$it" }.toTypedArray(),
-                "",
-                "settings:",
-                "  kotlin:",
-                "    version: $KOTLIN_VERSION",
-                *compilerPluginSettings(),
-            ),
-        )
-        // The entry point the toolchain requires of an `ios/app`, and a check in itself: this module
-        // has no Kotlin, so nothing collects this file into the bundle.
-        write(
-            "$name/src/main.swift",
-            """
-            import SwiftUI
-
-            @main
-            struct FixtureApp: App {
-                var body: some Scene {
-                    WindowGroup { Text("fixture") }
-                }
+    fun copyExample() {
+        EXAMPLE.copyRecursively(root, overwrite = true)
+        root
+            .walkTopDown()
+            .filter { it.name == "module.yaml" }
+            .forEach { module ->
+                val text = module.readText()
+                check(SETTINGS_BLOCK in text) { "$module has no `settings:` block to anchor the repository on" }
+                module.writeText(text.replace(SETTINGS_BLOCK, "repositories:\n  - mavenLocal\n\n$SETTINGS_BLOCK"))
             }
-            """,
-        )
     }
 
     /** Runs the CLI, whatever it answers. */
@@ -228,6 +201,9 @@ internal class ToolchainProject(
 
         private const val TIMEOUT_MINUTES = 60L
 
+        /** Anchored on, rather than appended to, so a module file that changed shape fails loudly. */
+        private const val SETTINGS_BLOCK = "settings:\n"
+
         private val TASK_LINE = Regex("""task (\S+)(?: -> .*)?""")
 
         /** Version of the plugin under test, published to `mavenLocal` by the Gradle task. */
@@ -270,6 +246,14 @@ internal class ToolchainProject(
             get() =
                 System.getProperty("kotlinToolchainSha256")
                     ?: error("kotlinToolchainSha256 system property is not set")
+
+        /** The example project at the root of the repository, which the end-to-end test builds. */
+        private val EXAMPLE: File
+            get() =
+                File(
+                    System.getProperty("toolchainExample")
+                        ?: error("toolchainExample system property is not set"),
+                )
 
         /** The CLI distribution, resolved and unpacked by `:plugin:extractKotlinToolchainCli`. */
         private val launcher: File

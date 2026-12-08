@@ -1,0 +1,20 @@
+# The module the framework is built for: the toolchain links a single `KotlinModules.framework` out
+# of an `ios/app` and everything it depends on. The compiler plugin has to be declared here too -
+# this is the module whose settings the link sees, and there is no project-wide way to apply one.
+product:
+  type: ios/app
+  # Simulator only, so this example builds without a signing identity. Add `iosArm64` here and in
+  # `shared/module.yaml` for a device build.
+  platforms: [iosSimulatorArm64]
+
+dependencies:
+  - ../shared
+
+settings:
+  kotlin:
+    version: 2.4.10
+    compilerPlugins:
+      - id: io.github.frankois944.kmpSwiftCodeBundling
+        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.4:0.3.0
+        options:
+          swiftVersion: "5"

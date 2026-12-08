@@ -34,6 +34,10 @@ it is `example/`.
 - `example` — KMP module producing the `ExampleKit` framework for `iosArm64`, `iosSimulatorArm64`
   and `iosX64`, assembled into an XCFramework, with Swift in `src/commonMain/swift` and
   `src/iosMain/swift`.
+- `example-toolchain` — the same feature under the Kotlin Toolchain, and no Gradle at all: a
+  `project.yaml` with a `shared` lib and an `ios/app`. Not a Gradle project, not in
+  `settings.gradle.kts`, and `toolchainTest` builds it as it stands, so the YAML a consumer copies
+  is the YAML that is tested.
 
 Tests come in three layers, all under `plugin-build/plugin`:
 
@@ -43,7 +47,7 @@ Tests come in three layers, all under `plugin-build/plugin`:
 | `test` | Unit tests and TestKit functional tests of the Gradle plugin | any host |
 | `integrationTest` | Links real Apple frameworks, four platforms, static, XCFramework, incremental, the compiler plugin alone with no Gradle plugin, coexistence with the real SKIE and Compose Multiplatform | macOS with Xcode |
 | `kotlinVersionTest` | Links with every supported Kotlin version | macOS, downloads one Kotlin/Native toolchain per version, CI runs it on `main` only |
-| `toolchainTest` | The real Kotlin Toolchain CLI over a fixture project: the published compiler plugin resolved by coordinates from `mavenLocal`, the Swift into the klib and into the framework | macOS with Xcode, downloads the CLI distribution and a JRE, CI runs it on `main` only |
+| `toolchainTest` | The real Kotlin Toolchain CLI over `example-toolchain/` and two fixtures: the published compiler plugin resolved by coordinates from `mavenLocal`, the Swift into the klib and into the framework | macOS with Xcode, downloads the CLI distribution and a JRE, CI runs it on `main` only |
 
 The compiler plugin's own tests compile against one variant (the newest); the tested code is
 identical in all of them. The logic they cover is deliberately extracted into `BundledSwiftSources`,
@@ -67,6 +71,15 @@ pins `settings.kotlin.version` in the fixtures so the Kotlin version - and with 
 plugin artifact - never depends on the toolchain's own default, and looks the outputs up by name,
 the task output layout being the toolchain's business. Only one variant is published to `mavenLocal`
 for it: the one matching the pinned Kotlin version.
+
+The end-to-end case is `example-toolchain/`, copied in and given a `mavenLocal` repository - the one
+line that separates what is tested from what a consumer copies. Nothing else is rewritten, so the
+example has to pin the Kotlin version and the plugin version this build produces;
+`ToolchainExampleConsistencyTest` checks that in the `test` lot, on every host, because
+`toolchainTest` itself only runs on macOS on `main` and a release bump would otherwise leave the
+example pinning an artifact that does not exist. The two fixtures that remain in
+`KotlinToolchainIntegrationTest` are the cases an example cannot state: one module, and a
+deliberately wrong artifact.
 
 Three facts about the toolchain the fixtures depend on, all read from its sources:
 

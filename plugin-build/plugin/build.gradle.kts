@@ -56,6 +56,23 @@ val compilerPluginVariants =
 
 val kotlinVersionMatrixTestClass = "*KotlinVersionIntegrationTest"
 
+// The checked-in Kotlin Toolchain example, at the root of the repository beside `example/`. It is
+// what `toolchainTest` builds rather than a fixture of its own, so the YAML a consumer copies is the
+// YAML that is tested; `test` only reads it, to check the versions it pins are still current.
+val toolchainExample: File = rootDir.parentFile.resolve("example-toolchain")
+
+fun Test.useToolchainExample() {
+    check(toolchainExample.isDirectory) { "the Kotlin Toolchain example is not at $toolchainExample" }
+    inputs.dir(toolchainExample).withPropertyName("toolchainExample")
+    systemProperty("toolchainExample", toolchainExample.absolutePath)
+}
+
+tasks.test {
+    useToolchainExample()
+    systemProperty("pluginVersion", project.version.toString())
+    systemProperty("kotlinVersion", libs.versions.kotlin.get())
+}
+
 fun Test.configureIntegrationTest() {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
 
@@ -243,6 +260,7 @@ tasks.register<Test>("toolchainTest") {
     }
     dependsOn(extractKotlinToolchainCli)
 
+    useToolchainExample()
     systemProperty("pluginVersion", project.version.toString())
     systemProperty("kotlinVersion", libs.versions.kotlin.get())
     systemProperty("kotlinToolchainVersion", libs.versions.kotlinToolchain.get())

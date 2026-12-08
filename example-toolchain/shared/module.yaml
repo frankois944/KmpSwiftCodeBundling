@@ -1,0 +1,31 @@
+# The library that carries the Swift. Its klib is where the Swift is written, and the framework link
+# reads it back out of there - so a module built this way carries its Swift wherever it is published.
+product:
+  type: lib
+  platforms: [iosSimulatorArm64]
+
+settings:
+  kotlin:
+    version: 2.4.10
+    compilerPlugins:
+      # The whole integration. There is no Gradle plugin here and nothing else to install: the
+      # compiler plugin is the engine of the feature, and the toolchain hands it to the Kotlin/Native
+      # compiler for you.
+      #
+      # Name the build that matches the Kotlin version above - `compiler-plugin-kotlin-2.4` for
+      # Kotlin 2.4.x. The builds are not interchangeable, and picking the wrong one is reported as
+      # such, naming the one you want.
+      - id: io.github.frankois944.kmpSwiftCodeBundling
+        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.4:0.3.0
+        options:
+          # The `-swift-version` passed to swiftc, nothing to do with the Swift *compiler* version,
+          # which comes from Xcode.
+          swiftVersion: "5"
+          # Off by default, and worth their build time only for a framework that other machines
+          # compile against. `options:` is a plain map, so `freeSwiftCompilerArgs` takes a single
+          # argument here rather than a list.
+          #
+          # swiftLibraryEvolution: "true"
+          # noClangModuleBreadcrumbsInStaticFrameworks: "true"
+          # relativeSourcePathsInDebugSymbols: "true"
+          # freeSwiftCompilerArgs: "-driver-show-incremental"

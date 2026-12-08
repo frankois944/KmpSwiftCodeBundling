@@ -10,3 +10,6 @@
 /.idea/assetWizardSettings.xml
 build
 plugin-build/.kotlin
+# The Kotlin Toolchain generates an Xcode project for an `ios/app` module, and a `.kotlin` cache.
+/example-toolchain/**/*.xcodeproj
+/example-toolchain/.kotlin
