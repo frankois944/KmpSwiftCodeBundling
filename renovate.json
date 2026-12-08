@@ -1,6 +1,14 @@
 {
   "extends": [
-    "config:base",
+    "config:recommended",
     ":automergeMinor"
+  ],
+  "packageRules": [
+    {
+      "description": "The Kotlin Toolchain CLI distribution is published on JetBrains' own Maven server and nowhere else, so looking it up on Maven Central finds no versions at all and `kotlinToolchain` is never bumped. Same server as the content-filtered repository in plugin-build/settings.gradle.kts.",
+      "matchDatasources": ["maven"],
+      "matchPackageNames": ["org.jetbrains.kotlin:kotlin-cli"],
+      "registryUrls": ["https://packages.jetbrains.team/maven/p/amper/amper"]
+    }
   ]
 }
