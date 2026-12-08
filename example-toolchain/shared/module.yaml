@@ -18,7 +18,7 @@ settings:
       # Kotlin 2.4.x. The builds are not interchangeable, and picking the wrong one is reported as
       # such, naming the one you want.
       - id: io.github.frankois944.kmpSwiftCodeBundling
-        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.4:0.3.0
+        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.4:0.4.0
         options:
           # The `-swift-version` passed to swiftc, nothing to do with the Swift *compiler* version,
           # which comes from Xcode.

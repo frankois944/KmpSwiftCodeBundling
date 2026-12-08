@@ -35,7 +35,7 @@ Apply the plugin next to `kotlin("multiplatform")`:
 ```kotlin
 plugins {
     kotlin("multiplatform")
-    id("io.github.frankois944.kmpSwiftCodeBundling") version "0.3.0"
+    id("io.github.frankois944.kmpSwiftCodeBundling") version "0.4.0"
 }
 ```
 
@@ -46,7 +46,7 @@ settings:
   kotlin:
     compilerPlugins:
       - id: io.github.frankois944.kmpSwiftCodeBundling
-        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.5:0.3.0
+        dependency: io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-2.5:0.4.0
         options:
           swiftVersion: "5"
           swiftLibraryEvolution: "true"

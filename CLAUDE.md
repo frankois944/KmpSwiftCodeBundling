@@ -381,7 +381,7 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
   just-released Kotlin. `KotlinCompilerVersion.VERSION` is a Java field read from
   `/META-INF/compiler.version` at class initialization, not a compile-time constant, so it only ever
   gives the *running* version - hence the generated resource.
-- **Also published, since 0.3.0:** the four jars go to Maven Central as
+- **Also published, since 0.4.0:** the four jars go to Maven Central as
   `io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-<variant>`, because a build tool
   that is not Gradle takes a compiler plugin by coordinates and nothing else (the Kotlin Toolchain's
   `dependency:`). Each `:compiler-plugin-kotlin-*` project applies `com.vanniktech.maven.publish`
