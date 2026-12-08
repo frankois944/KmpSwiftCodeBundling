@@ -165,8 +165,11 @@ catalog's Kotlin entries resolve to, so a Kotlin bump carries the example along 
 request instead of failing `ToolchainExampleConsistencyTest` on it. That covers a patch bump only: a
 *minor* bump also changes the artifact the example asks for, which no manager can invent - it does
 not exist until this repository builds it (see "Adding a Kotlin version"). Validate a change to that
-file with `npx --yes --package renovate@latest renovate-config-validator renovate.json`; the
-unpinned command resolves an old Renovate that does not know `managerFilePatterns`.
+file from the repository root with `npx --yes --package renovate@latest renovate-config-validator`,
+and note both traps: unpinned, the command resolves an old Renovate that does not know
+`managerFilePatterns` and rejects the file; and naming the file as an argument makes the validator
+check it *as global config* rather than as repository config, which is not the same set of rules. It
+finds `renovate.json` on its own.
 
 ## How the feature works
 
