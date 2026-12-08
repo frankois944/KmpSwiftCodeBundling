@@ -157,7 +157,12 @@ Two workflows, and what each can check depends on its runner:
 explicitly - `:plugin:check` builds those jars, since it embeds them, but runs none of the compiler
 plugin's own tests.
 
-`renovate.json` carries two things the Kotlin Toolchain path needs. A `packageRules` entry pointing
+`renovate.json` at the root is the **only** Renovate config file, and has to stay that way:
+Renovate uses the first file it finds from its own list and ignores the rest, and the root file is
+first on it. The template also shipped a `.github/renovate.json`, whose `labels` had therefore never
+applied to anything - it is folded in here and gone.
+
+That file carries two things the Kotlin Toolchain path needs. A `packageRules` entry pointing
 `org.jetbrains.kotlin:kotlin-cli` at JetBrains' own server, without which the catalog's
 `kotlinToolchain` could never be bumped - it is published nowhere else. And a `customManagers` entry
 rewriting `settings.kotlin.version` in `example-toolchain/*/module.yaml`, under the depName the

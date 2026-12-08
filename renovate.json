@@ -3,6 +3,9 @@
     "config:recommended",
     ":automergeMinor"
   ],
+  "labels": [
+    "dependencies"
+  ],
   "packageRules": [
     {
       "description": "The Kotlin Toolchain CLI distribution is published on JetBrains' own Maven server and nowhere else, so looking it up on Maven Central finds no versions at all and `kotlinToolchain` is never bumped. Same server as the content-filtered repository in plugin-build/settings.gradle.kts.",
