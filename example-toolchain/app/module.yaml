@@ -3,9 +3,9 @@
 # this is the module whose settings the link sees, and there is no project-wide way to apply one.
 product:
   type: ios/app
-  # Simulator only, so this example builds without a signing identity. Add `iosArm64` here and in
-  # `shared/module.yaml` for a device build.
-  platforms: [iosSimulatorArm64]
+  # One `KotlinModules.framework` is linked per platform listed here. Linking them needs no signing
+  # identity; bundling the app for a device does, which is Xcode's part of `kotlin build`.
+  platforms: [iosArm64, iosSimulatorArm64]
 
 dependencies:
   - ../shared

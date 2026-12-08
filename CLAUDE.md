@@ -35,9 +35,9 @@ it is `example/`.
   and `iosX64`, assembled into an XCFramework, with Swift in `src/commonMain/swift` and
   `src/iosMain/swift`.
 - `example-toolchain` — the same feature under the Kotlin Toolchain, and no Gradle at all: a
-  `project.yaml` with a `shared` lib and an `ios/app`. Not a Gradle project, not in
-  `settings.gradle.kts`, and `toolchainTest` builds it as it stands, so the YAML a consumer copies
-  is the YAML that is tested.
+  `project.yaml` with a `shared` lib and an `ios/app`, both declaring `iosArm64` and
+  `iosSimulatorArm64`. Not a Gradle project, not in `settings.gradle.kts`, and `toolchainTest`
+  builds it as it stands, so the YAML a consumer copies is the YAML that is tested.
 
 Tests come in three layers, all under `plugin-build/plugin`:
 
@@ -73,7 +73,11 @@ the task output layout being the toolchain's business. Only one variant is publi
 for it: the one matching the pinned Kotlin version.
 
 The end-to-end case is `example-toolchain/`, copied in and given a `mavenLocal` repository - the one
-line that separates what is tested from what a consumer copies. Nothing else is rewritten, so the
+line that separates what is tested from what a consumer copies. Every framework task of its app is
+run, device and simulator: the toolchain links one framework per platform, each from a Swift
+compilation of its own, and the device slice is the one a release ships. The frameworks are found by
+name, so the test skips the ones under the work directory - the flat copy swiftc compiles against is
+a `KotlinModules.framework` too. Nothing else is rewritten, so the
 example has to pin the Kotlin version and the plugin version this build produces;
 `ToolchainExampleConsistencyTest` checks that in the `test` lot, on every host, because
 `toolchainTest` itself only runs on macOS on `main` and a release bump would otherwise leave the

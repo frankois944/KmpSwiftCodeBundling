@@ -2,7 +2,9 @@
 # reads it back out of there - so a module built this way carries its Swift wherever it is published.
 product:
   type: lib
-  platforms: [iosSimulatorArm64]
+  # The device too, not the simulator alone: the toolchain links one framework per architecture, and
+  # the Swift has to reach every one of them.
+  platforms: [iosArm64, iosSimulatorArm64]
 
 settings:
   kotlin:

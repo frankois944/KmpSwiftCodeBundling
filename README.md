@@ -67,22 +67,11 @@ settings:
           swiftLibraryEvolution: "true"
 ```
 
-Name the artifact for the Kotlin version you build with — `compiler-plugin-kotlin-2.5` for Kotlin
-2.5.x, and so on down the table under [Kotlin versions](#kotlin-versions); they are published to
-Maven Central. Get it wrong and the build tells you which one you want. The `options:` are the
-[configuration](#configuration) names, `freeSwiftCompilerArgs` excepted: `options:` is a plain map,
-so it takes a single argument.
+In every module that carries Swift, and in the `ios/app` where the framework is linked. Name the
+artifact for the Kotlin version you build with — the table under [Kotlin versions](#kotlin-versions).
 
-The Swift goes **beside the Kotlin** — `src/` for every target, `src@ios/` for the iOS ones — and
-nowhere else: a directory holding no `.kt` is never passed to the compiler, so its Swift is
-invisible. That is also what leaves an `ios/app`'s own `src/main.swift` to Xcode, and the trap that
-comes with it — put a Kotlin file next to that entry point and it would be bundled into the framework
-too.
-
-[`example-toolchain/`](example-toolchain) is a whole project built this way, and the plugin has to
-be declared in each of its modules: in every one that carries Swift, and in the `ios/app`, where the
-framework is linked. What the Toolchain cannot do yet is in
-[docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
+[`example-toolchain/`](example-toolchain) is a whole project built this way, Swift beside the Kotlin
+and all.
 
 ## Writing the Swift
 

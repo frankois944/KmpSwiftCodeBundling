@@ -416,9 +416,11 @@ parti (`KOTLIN_CLI_WRAPPER_PATH`), et ce wrapper doit déclarer `kotlin_cli_vers
 
 Le cas de bout en bout porte sur `example-toolchain/`, l'exemple versionné à la racine du dépôt :
 le lot le recopie et lui ajoute une seule ligne, un dépôt `mavenLocal`, donc ce qui est testé est le
-YAML que le consommateur recopie. Le framework `KotlinModules` de l'`ios/app` doit contenir le Swift
-de la lib — symbole, `.swiftmodule`, entrée `module KotlinModules.Swift`, y compris celui du
-répertoire `src@ios` — plus l'assertion inverse, que le `main.swift` de l'app n'y est pas. Le test ne
+YAML que le consommateur recopie. Chaque framework `KotlinModules` de l'`ios/app` — un par
+plateforme, `iosArm64` comme `iosSimulatorArm64`, chacun issu d'une compilation Swift distincte —
+doit contenir le Swift de la lib : symbole, `.swiftmodule`, entrée `module KotlinModules.Swift`, y
+compris celui du répertoire `src@ios`, plus l'assertion inverse, que le `main.swift` de l'app n'y est
+pas. Le test ne
 lance que la tâche framework (`kotlin task :app:framework…`) : tout ce qui suit est Xcode compilant
 l'app, et le travail du plugin s'arrête au framework. Pas de `module.xcodeproj` nécessaire, donc,
 contrairement à ce que cette étude supposait.

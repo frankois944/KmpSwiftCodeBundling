@@ -143,30 +143,45 @@ internal class ToolchainProject(
         }
 
     /**
-     * The id of a task in the project's graph, read from the CLI rather than reconstructed: the
-     * naming (`:module:frameworkIosSimulatorArm64Debug`) is the toolchain's own business.
+     * The ids of the matching tasks in the project's graph, read from the CLI rather than
+     * reconstructed: the naming (`:app:frameworkIosSimulatorArm64Debug`) is the toolchain's own
+     * business, and so is the number of them - one framework task per platform of the module.
      */
-    fun taskId(matching: (String) -> Boolean): String {
+    fun taskIds(matching: (String) -> Boolean): List<String> {
         val output = succeed("show", "tasks").output
         val ids =
             output
                 .lineSequence()
                 .mapNotNull { TASK_LINE.matchEntire(it.trim())?.groupValues?.get(1) }
                 .filter(matching)
+                .sorted()
                 .toList()
-        check(ids.size == 1) { "expected exactly one matching task, got $ids in:\n$output" }
-        return ids.single()
+        check(ids.isNotEmpty()) { "no task matched in:\n$output" }
+        return ids
     }
+
+    /** The one matching task, when there is expected to be exactly one. */
+    fun taskId(matching: (String) -> Boolean): String =
+        taskIds(matching).let { ids ->
+            check(ids.size == 1) { "expected exactly one matching task, got $ids" }
+            ids.single()
+        }
 
     /**
      * Looks an output up by name instead of by path: each one sits under a task output directory
      * whose layout is internal to the toolchain, and pinning it here would break these tests on a
      * toolchain upgrade for no good reason.
      */
-    fun output(name: String): File =
-        requireNotNull(root.walkTopDown().firstOrNull { it.name == name }) {
-            "no $name was produced under $root"
-        }
+    fun output(name: String): File = outputs(name).first()
+
+    /** Every output of that name: one per platform, for anything built per architecture. */
+    fun outputs(name: String): List<File> =
+        root
+            .walkTopDown()
+            .filter { it.name == name }
+            .sortedBy { it.path }
+            .toList()
+            .also { found -> check(found.isNotEmpty()) { "no $name was produced under $root" } }
 
     /** The entries of a klib, which the toolchain writes as a zip and Gradle as a directory. */
     fun klibEntries(klib: File): Set<String> =
