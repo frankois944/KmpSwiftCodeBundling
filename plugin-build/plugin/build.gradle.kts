@@ -235,14 +235,21 @@ tasks.register<Test>("toolchainTest") {
     classpath = toolchainTestSourceSet.runtimeClasspath
     shouldRunAfter(tasks.test)
 
-    // Only the compiler plugin: the toolchain never sees the Gradle plugin, and resolving the jar
-    // from a repository is precisely what is under test.
-    dependsOn(":compiler-plugin-kotlin-$toolchainTestVariant:publishToMavenLocal")
+    // Only the compiler plugins: the toolchain never sees the Gradle plugin, and resolving the jar
+    // from a repository is precisely what is under test. Every variant is published, not just the
+    // one the fixtures pin: one test deliberately asks for the wrong one.
+    compilerPluginVariants.forEach { (variant, _) ->
+        dependsOn(":compiler-plugin-kotlin-$variant:publishToMavenLocal")
+    }
     dependsOn(extractKotlinToolchainCli)
 
     systemProperty("pluginVersion", project.version.toString())
     systemProperty("kotlinVersion", libs.versions.kotlin.get())
     systemProperty("kotlinToolchainVersion", libs.versions.kotlinToolchain.get())
+    systemProperty(
+        "compilerPluginVariants",
+        compilerPluginVariants.joinToString(",") { (variant, _) -> variant },
+    )
     // Lazily, so no build that merely configures this task resolves the distribution: it is a few
     // hundred megabytes, and only this task needs it.
     val distribution: FileCollection = kotlinToolchainCli

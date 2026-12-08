@@ -28,6 +28,8 @@ class SwiftBundlingCompilerPluginRegistrar : BaseSwiftBundlingRegistrar() {
     override val supportsK2: Boolean = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
+        if (!loadedIntoTheRightCompiler(configuration)) return
+
         val options =
             SwiftBundlingOptions(
                 swiftVersion = configuration.get(SwiftBundlingConfigurationKeys.SWIFT_VERSION) ?: DEFAULT_SWIFT_VERSION,
@@ -66,6 +68,29 @@ class SwiftBundlingCompilerPluginRegistrar : BaseSwiftBundlingRegistrar() {
                 next(context, input)
             }
         }
+    }
+
+    /**
+     * Reports what [CompilerVersionGuard] has to say, and answers whether to go on.
+     *
+     * Nothing is registered when the jar is the wrong one for this compiler: the error fails the
+     * compilation anyway, and a plugin that goes on to wrap a phase it was not built against would
+     * bury that message under a `NoSuchMethodError`.
+     */
+    private fun loadedIntoTheRightCompiler(configuration: CompilerConfiguration): Boolean {
+        val verdict = CompilerVersionGuard.verdict()
+        val severity =
+            when (verdict.severity) {
+                CompilerVersionGuard.Severity.NONE -> null
+                CompilerVersionGuard.Severity.WARNING -> CompilerMessageSeverity.WARNING
+                CompilerVersionGuard.Severity.ERROR -> CompilerMessageSeverity.ERROR
+            }
+        if (severity != null) {
+            configuration
+                .get(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY)
+                ?.report(severity, verdict.message)
+        }
+        return verdict.severity != CompilerVersionGuard.Severity.ERROR
     }
 
     /**

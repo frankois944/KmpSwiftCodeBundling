@@ -36,7 +36,24 @@ sourceSets.named("main") {
     resources.setSrcDirs(listOf("$shared/common/resources"))
 }
 
+val generatedResources = "generated/compilerPluginResources"
+val builtAgainstResource = "io/github/frankois944/kmpSwiftCodeBundling/compiler/built-against.properties"
+
 base.archivesName.set(artifactName)
+
+// The Kotlin version this jar is compiled against, baked into a resource of its own so the plugin can
+// tell at run time whether the compiler that loaded it is the one it was built for
+// (`CompilerVersionGuard`). The jars are not interchangeable across Kotlin minors, and a consumer
+// that is not Gradle picks the artifact by hand.
+val builtAgainstVersion =
+    tasks.register<WriteProperties>("builtAgainstVersion") {
+        destinationFile.set(layout.buildDirectory.file("$generatedResources/$builtAgainstResource"))
+        property("kotlinVersion", kotlinCompilerVersion)
+    }
+
+sourceSets.named("main") {
+    resources.srcDir(files(layout.buildDirectory.dir(generatedResources)).builtBy(builtAgainstVersion))
+}
 
 // The Kotlin Toolchain - and any build tool that is not Gradle - asks for a compiler plugin by
 // Maven coordinates, so this jar has to exist in a repository of its own. `:plugin` goes on

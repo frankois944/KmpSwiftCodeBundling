@@ -78,7 +78,8 @@ you. What the Toolchain cannot do yet is documented in
 
 Pick the artifact that matches the Kotlin version you build with — `compiler-plugin-kotlin-2.5` for
 Kotlin 2.5.x, and so on down the table under [Kotlin versions](#kotlin-versions). Gradle picks it for
-you; here you name it. The `options:` are the same ones the `swiftCodeBundling { }` block sets, by
+you; here you name it, and picking the wrong one is reported as such — the plugin knows which Kotlin
+it was built for and says which artifact you want. The `options:` are the same ones the `swiftCodeBundling { }` block sets, by
 their [configuration](#configuration) names — `freeSwiftCompilerArgs` excepted, which takes a single
 argument there, `options:` being a plain map.
 

@@ -76,6 +76,7 @@ internal class ToolchainProject(
     fun libraryModule(
         name: String,
         platforms: List<String> = listOf(IOS_SIMULATOR_PLATFORM),
+        variant: String = COMPILER_PLUGIN_VARIANT,
     ) = write(
         "$name/module.yaml",
         lines(
@@ -89,7 +90,7 @@ internal class ToolchainProject(
             "settings:",
             "  kotlin:",
             "    version: $KOTLIN_VERSION",
-            *compilerPluginSettings(),
+            *compilerPluginSettings(variant),
         ),
     )
 
@@ -245,6 +246,19 @@ internal class ToolchainProject(
         val COMPILER_PLUGIN_VARIANT: String
             get() = KOTLIN_VERSION.split('.').take(2).joinToString(".")
 
+        /**
+         * A published build that is *newer* than the pinned Kotlin, if there is one: the mistake a
+         * consumer choosing the artifact by hand can make, and the one the compiler cannot survive.
+         */
+        val VARIANT_NEWER_THAN_KOTLIN: String?
+            get() =
+                System
+                    .getProperty("compilerPluginVariants")
+                    .orEmpty()
+                    .split(',')
+                    .filter { it.isNotBlank() }
+                    .firstOrNull { variant -> variant > COMPILER_PLUGIN_VARIANT }
+
         /** The CLI version, from the version catalog. */
         val TOOLCHAIN_VERSION: String
             get() =
@@ -276,11 +290,11 @@ internal class ToolchainProject(
          * The `settings.kotlin.compilerPlugins` entry, written at the indentation the module files
          * need. This block is the whole integration: one artifact and a map of static strings.
          */
-        private fun compilerPluginSettings(): Array<String> =
+        private fun compilerPluginSettings(variant: String = COMPILER_PLUGIN_VARIANT): Array<String> =
             arrayOf(
                 "    compilerPlugins:",
                 "      - id: $PLUGIN_ID",
-                "        dependency: $PLUGIN_ID:compiler-plugin-kotlin-$COMPILER_PLUGIN_VARIANT:$PLUGIN_VERSION",
+                "        dependency: $PLUGIN_ID:compiler-plugin-kotlin-$variant:$PLUGIN_VERSION",
                 "        options:",
                 "          swiftVersion: \"5\"",
             )

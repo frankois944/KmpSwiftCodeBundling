@@ -310,6 +310,17 @@ Kotlin version, and **every one of those jars is embedded in the Gradle plugin's
   inside the plugin a consumer resolves one artifact, and the two halves cannot drift apart. The
   invariant is **the Gradle plugin never resolves a compiler-plugin jar from a repository** — not
   that the jars go unpublished.
+- **Each variant knows which Kotlin it was built for.** Its project generates
+  `io/github/frankois944/kmpSwiftCodeBundling/compiler/built-against.properties` (a `WriteProperties`
+  task, `kotlinVersion=<the compiler it compiles against>`), and `CompilerVersionGuard` compares it
+  with `KotlinCompilerVersion.getVersion()` at load time: same minor, silence; a compiler **older**
+  than the build, an error naming the artifact to use instead, and nothing is registered, because a
+  plugin that went on to wrap a phase it was not built against would bury that message under a
+  `NoSuchMethodError`; a compiler **newer**, only a warning - the Gradle plugin hands the newest build
+  it has to an unknown Kotlin on purpose, and failing there would break every build on a
+  just-released Kotlin. `KotlinCompilerVersion.VERSION` is a Java field read from
+  `/META-INF/compiler.version` at class initialization, not a compile-time constant, so it only ever
+  gives the *running* version - hence the generated resource.
 - **Also published, since 0.3.0:** the four jars go to Maven Central as
   `io.github.frankois944.kmpSwiftCodeBundling:compiler-plugin-kotlin-<variant>`, because a build tool
   that is not Gradle takes a compiler plugin by coordinates and nothing else (the Kotlin Toolchain's

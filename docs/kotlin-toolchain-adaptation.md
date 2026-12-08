@@ -427,7 +427,11 @@ C'est la différence entre « on supporte le Toolchain » et « on croit que ça
 
 1. ~~Refactoring A + B : le noyau devient autosuffisant~~ — **fait**, et utile au chemin Gradle
    aussi : trois tâches en moins, plus aucun chemin absolu sérialisé.
-2. Garde-fou de version dans le noyau. Utile au chemin Gradle aussi.
+2. ~~Garde-fou de version dans le noyau~~ — **fait** : chaque variante embarque la version de
+   Kotlin contre laquelle elle est compilée, et `CompilerVersionGuard` la compare à celle du
+   compilateur qui la charge. Erreur si le compilateur est plus ancien que la variante (le mauvais
+   artefact, choisi à la main), simple avertissement s'il est plus récent — c'est le repli délibéré
+   du chemin Gradle. Utile aux deux chemins, indispensable à celui du toolchain.
 3. Test de concordance des constantes.
 4. ~~`maven-publish` sur les quatre satellites, embarquement inchangé, et mise en place de
    Central~~ — **fait** (§10.2). Il reste à poser les quatre secrets GitHub et à publier le dépôt

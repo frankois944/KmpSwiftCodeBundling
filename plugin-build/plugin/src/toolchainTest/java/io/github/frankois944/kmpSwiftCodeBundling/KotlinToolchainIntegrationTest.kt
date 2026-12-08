@@ -4,6 +4,7 @@ import io.github.frankois944.kmpSwiftCodeBundling.ToolchainProject.Companion.FRA
 import io.github.frankois944.kmpSwiftCodeBundling.ToolchainProject.Companion.assumeToolchainCanRun
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -101,6 +102,30 @@ class KotlinToolchainIntegrationTest {
         assertFalse(
             "the app's own entry point was compiled into the framework",
             bundle.resolve(FRAMEWORK_NAME).hasSymbol("FixtureApp"),
+        )
+    }
+
+    /**
+     * The whole reason the version guard exists: here the user picks the artifact themselves, and
+     * nothing in the toolchain checks that it matches the Kotlin they build with. Without the guard
+     * this comes out of the linker as a `NoSuchMethodError`.
+     */
+    @Test
+    fun `says plainly when the artifact does not match the kotlin version`() {
+        val newer = ToolchainProject.VARIANT_NEWER_THAN_KOTLIN
+        assumeTrue("needs a published build newer than Kotlin ${ToolchainProject.KOTLIN_VERSION}", newer != null)
+
+        project.project(SHARED)
+        project.libraryModule(SHARED, variant = newer!!)
+        project.write("$SHARED/src/Greeting.kt", "fun greeting(): String = \"hello\"")
+
+        val result = project.run("build")
+
+        assertTrue("the build was expected to fail", result.exitCode != 0)
+        assertTrue(
+            "the mismatch was not reported: ${result.output}",
+            result.output.contains("is built for Kotlin") &&
+                result.output.contains("compiler-plugin-kotlin-${ToolchainProject.COMPILER_PLUGIN_VARIANT}"),
         )
     }
 
