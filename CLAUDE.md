@@ -90,7 +90,10 @@ A skipped integration test is not a passing one — the platform tests skip them
 is missing, so check the counts in the report, not just the build result.
 
 The two modules share constants by **duplication**, not by a common module: `SwiftBundling` (Gradle
-side) and `SwiftBundlingPluginIds` (compiler side). Change one, change the other.
+side) and `SwiftBundlingPluginIds` (compiler side), plus `KLIB_SWIFT_DIRECTORY` on both. Change one,
+change the other - `SharedConstantsTest` reads them back out of the embedded jars by reflection and
+fails if they drift, which is the only thing that makes the duplication safe. It counts the shared
+constants, so a renamed one fails there too rather than quietly leaving the comparison.
 
 ## Commands
 

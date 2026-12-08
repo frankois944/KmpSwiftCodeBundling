@@ -56,9 +56,10 @@ src/
 
 ### With the Kotlin Toolchain
 
-The [Kotlin Toolchain](https://kotlin-toolchain.org) runs no Gradle plugin, but it does load a Kotlin
-compiler plugin by Maven coordinates — and the compiler plugin *is* the engine of this feature, so
-there is nothing else to install. In `module.yaml`:
+The [Kotlin Toolchain](https://kotlin-toolchain.org) runs no Gradle plugin, but it loads a Kotlin
+compiler plugin by Maven coordinates — and that compiler plugin *is* the engine of this feature, so
+there is nothing else to install. Declare it in every module that carries Swift, and in the
+`ios/app` module, where the framework is linked:
 
 ```yaml
 settings:
@@ -71,35 +72,20 @@ settings:
           swiftLibraryEvolution: "true"
 ```
 
-The compiler plugin jars live on Maven Central, from 0.3.0 on; the whole pipeline runs inside the
-compiler, so there is no build-tool support to add beyond `-Xplugin=`, which the Toolchain does for
-you. What the Toolchain cannot do yet is documented in
+Name the artifact for the Kotlin version you build with — `compiler-plugin-kotlin-2.5` for Kotlin
+2.5.x, and so on down the table under [Kotlin versions](#kotlin-versions); they are published to
+Maven Central. Get it wrong and the build tells you which one you want. The `options:` are the
+[configuration](#configuration) names, `freeSwiftCompilerArgs` excepted: `options:` is a plain map,
+so it takes a single argument.
+
+The Swift goes **beside the Kotlin** — `src/` for every target, `src@ios/` for the iOS ones — and
+nowhere else: a directory holding no `.kt` is never passed to the compiler, so its Swift is
+invisible. That is also what leaves an `ios/app`'s own `src/main.swift` to Xcode, and the trap that
+comes with it — put a Kotlin file next to that entry point and it would be bundled into the framework
+too.
+
+What the Toolchain cannot do yet is in
 [docs/kotlin-toolchain-adaptation.md](docs/kotlin-toolchain-adaptation.md).
-
-Pick the artifact that matches the Kotlin version you build with — `compiler-plugin-kotlin-2.5` for
-Kotlin 2.5.x, and so on down the table under [Kotlin versions](#kotlin-versions). Gradle picks it for
-you; here you name it, and picking the wrong one is reported as such — the plugin knows which Kotlin
-it was built for and says which artifact you want. The `options:` are the same ones the `swiftCodeBundling { }` block sets, by
-their [configuration](#configuration) names — `freeSwiftCompilerArgs` excepted, which takes a single
-argument there, `options:` being a plain map.
-
-The Swift goes **beside the Kotlin**, in the platform-qualified directory it belongs to — `src/` for
-every target, `src@ios/` for the iOS ones. There is no `swift` directory to declare: the compiler
-plugin looks for `*.swift` in the source directories it is compiling, writes them into the klib
-itself, and reads them back out of every klib at link time.
-
-Two consequences worth knowing, both of them the same rule seen from two sides:
-
-- **A directory holding Swift but no Kotlin is invisible to the plugin** — the compiler is handed
-  source *files*, and a module with no Kotlin at all is not compiled. One `.kt` file in the directory
-  is enough.
-- **Declare the plugin in every module it should act on**: in each `kmp/lib` that carries Swift, so
-  it travels in that module's klib, and in the `ios/app`, where the framework is linked. The
-  toolchain has no project-wide way to apply a compiler plugin.
-
-And the trap that follows: an `ios/app` module must hold its entry point in `src/main.swift`, which
-is Xcode's to compile. It is left alone only because that module has no Kotlin — put a `.kt` file
-beside it and the entry point gets bundled into the framework as well.
 
 ## Writing the Swift
 

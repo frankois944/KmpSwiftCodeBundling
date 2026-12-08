@@ -11,9 +11,11 @@ import java.util.Locale
  * built once per supported Kotlin version. All of those builds are embedded in this jar as resources
  * and the right one is picked from the Kotlin version of the consuming build.
  *
- * Embedding them rather than publishing them as separate Maven artifacts means the Gradle plugin is
- * the only thing a consumer has to resolve: no second repository to declare, and no way for the two
- * halves to be published - or resolved - at different versions.
+ * They are published to Maven Central as well, for a build tool that takes a compiler plugin by
+ * coordinates and nothing else, but embedding them is what keeps the Gradle plugin the only thing a
+ * Gradle consumer has to resolve: this plugin never looks a compiler plugin jar up in a repository,
+ * so the two halves cannot be resolved at different versions. 0.2.0 shipped it the other way round
+ * and every consumer failed on a missing dependency.
  */
 internal object CompilerPluginJar {
     private const val RESOURCE_DIRECTORY = "/io/github/frankois944/kmpSwiftCodeBundling/compiler-plugins"
